@@ -1,0 +1,34 @@
+{
+  "name": "ミッドナイト・コール ―霧ヶ浦灯台FM事件録―",
+  "short_name": "ミッドナイト・コール",
+  "description": "深夜ラジオのDJが灯台の事件を解く、ドット絵の推理ゲーム。A pixel-art mystery game: a late-night radio DJ solves the cases of a lighthouse station.",
+  "lang": "ja",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "id": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#08080a",
+  "theme_color": "#08080a",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

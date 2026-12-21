@@ -1,0 +1,787 @@
+/* Midnight Call — Episode 1 「午前零時の予告電話」 */
+(function () {
+  'use strict';
+  var say = G.say, n = G.n;
+
+  var CHARS = {
+    ruka: { name: '汐見ルカ', face: 'ruka' }, koga: { name: '古賀鉄郎', face: 'koga' }, haru: { name: '真壁ハル', face: 'haru' },
+    kuon: { name: '久遠宗一郎', face: 'kuon' }, chikage: { name: '有村千景', face: 'chikage' }, saginuma: { name: '鷺沼', face: 'saginuma' },
+    caller: { name: '？？？', face: null }, yasu: { name: '漁協のヤスさん', face: 'yasu' }
+  };
+  var PEOPLE = {
+    ruka: { name: '汐見ルカ（27）', role: 'DJ', face: 'ruka', desc: '『ミッドナイト・コール』のDJ。元・新聞の校閲記者。言葉の食い違いを見逃さない。' },
+    chikage: { name: '有村千景（45）', role: '局長', face: 'chikage', desc: '灯台FMの創業者。毎晩24時30分、灯室の記念灯を自分の手でともす。' },
+    koga: { name: '古賀鉄郎（63）', role: '技術', face: 'koga', desc: '元・船舶通信士の技術担当。無口で頑固。副調整室の卓を守る。' },
+    haru: { name: '真壁ハル（20）', role: '電話受付', face: 'haru', desc: 'アルバイトの大学生。リクエスト電話の受付と、ハガキの整理を担当。' },
+    kuon: { name: '久遠宗一郎（52）', role: '作家・今夜のゲスト', face: 'kuon', desc: '霧ヶ浦出身の作家。文学賞受賞作『潮の名前』の作者。' },
+    saginuma: { name: '鷺沼（38）', role: '県警の刑事', face: 'saginuma', desc: '霧の県道を越えて駆けつけた刑事。理屈っぽい。' }
+  };
+  var CLUES = {
+    cue: { name: 'キューシート', cat: '物', desc: '今夜の進行表。24:13『灯台のブルース』、24:30 記念灯の点灯、25:00 ゲストコーナー。\n曲名は、かかるまで放送では言わない決まり。', tl: [['24:13', 'キューシート：『灯台のブルース』'], ['24:30', 'キューシート：記念灯の点灯'], ['25:00', 'キューシート：ゲストコーナー']] },
+    call: { name: '予告電話（24:12）', cat: '記録', desc: '非通知。機械で変えた声。\n「リクエストを、ひとつ。『灯台のブルース』を」\n「今夜、灯がともる時──灯台守は、二度と降りてこない」', tl: [['24:12', '予告電話']] },
+    narumi: { name: '鳴海不動産の脅し', cat: '証言', desc: '灯台を売れと迫る不動産屋。先月、脅しまがいの手紙を送ってきた（古賀の話）。' },
+    koga_light: { name: '点灯の習慣（古賀の証言）', cat: '証言', desc: '千景は毎晩、灯室のスイッチを自分の手で入れる。几帳面なのに、点灯だけは決まって二、三分遅れる。タイマーは「無粋」だと言って使わない。' },
+    paint: { name: '手すりのペンキ', cat: '物', desc: '螺旋階段の手すりは、23時ごろ古賀が黒く塗ったばかり。まだ乾いていない。', tl: [['23:00', '古賀が階段の手すりを黒く塗る']] },
+    door: { name: '戸締まり', cat: '証言', desc: '玄関の鈴は、久遠が来た23時40分から一度も鳴っていない。裏口はいつも内側から鎖（ハルの話）。', tl: [['23:40', '久遠が到着（このあと玄関の鈴は鳴っていない）']] },
+    pencil: { name: '鉛筆の原稿', cat: '物', desc: '久遠の原稿はすべて鉛筆書き。筆箱にも鉛筆と消しゴムだけ。本人も「私は鉛筆しか使わない」と言った。' },
+    slip: { name: '久遠の言葉', cat: '証言', desc: '控室の久遠は「ラジオは切っていた」と言いながら、予告電話の文句「灯がともる時」を口にした。ルカはまだ、電話の言葉を話していなかった。' },
+    intercom: { name: '千景のインターホン（24:15）', cat: '記録', desc: '24:15、千景の声。「イタズラよ。放送は止めないで」「25時のゲストコーナー、台本どおりにね。今夜は大事な話をするつもり」\n千景が確かに生きていた、最後の時刻。', tl: [['24:15', '千景の声がインターホンから']] },
+    postcard_late: { name: '「遅刻点灯」のハガキ', cat: '物', desc: 'リスナー「港の猫」より。「24時30分ぴったりに点いたことは、私の知る限り一度もありません」', tl: false },
+    cuff: { name: '久遠の袖口の汚れ', cat: '物', desc: '24:28、ブースに来た久遠の白いシャツの袖口に、黒い汚れ。本人は「万年筆のインクだ」と言った。', tl: [['24:28', 'ブースに来た久遠の袖口に黒い汚れ']] },
+    light2430: { name: '24時30分ちょうどの点灯', cat: '記録', desc: '時報が鳴りおわると同時に、記念灯がともった。今夜だけ、ぴったり。', tl: [['24:30', '記念灯がぴったりにともる']] },
+    haru_away: { name: 'ハルの離席', cat: '証言', desc: '24:40〜24:50、ハルは給湯室へコーヒーを淹れに行った。', tl: [['24:40', 'ハルが給湯室へ（24:50まで）']] },
+    body: { name: '千景の遺体', cat: '物', desc: '灯室の床。頭を殴られている。血だまりは縁から乾きはじめ、体は冷えはじめていた。' },
+    weapon: { name: '灯台型の文鎮', cat: '物', desc: '真鍮製。開局5周年の記念品。血がついている。凶器だろう。' },
+    timer: { name: '機械式タイマー', cat: '物', desc: '灯具の電源につながれた古いタイマー。差してあるピンは24時30分の一本だけ。ほこりの上に、新しい指の跡。', tl: [['24:30', 'タイマーのピン']] },
+    yakochu: { name: '夜光虫のハガキ', cat: '物', desc: '千景が握りしめていた。1995年の消印。差出人はペンネーム「夜光虫」。\n「潮が名前を呼ぶ夜、少女は灯台の灯を数えた。ひとつ、ふたつ、みっつ。数え終わるまでに、あの人は帰ってくると信じて」' },
+    memo: { name: '千景の台本メモ', cat: '物', desc: '「25:00 久遠先生へ。『潮の名前』第三章の一節は、どこから？」\n「今夜、ぜんぶ電波に乗せる。夜光虫のために」', tl: [['25:00', '千景の台本メモ「久遠先生へ」']] },
+    novel: { name: '『潮の名前』の一節', cat: '物', desc: '久遠の受賞作。第三章の一節が、夜光虫のハガキと一字一句同じ。' },
+    yakochu_past: { name: '夜光虫というリスナー', cat: '記録', desc: '1994〜96年、局の「ハガキ物語」コーナーに毎週物語を送ってきたリスナー。96年の秋にぱたりと途絶えた。当時のコーナーの審査員は、久遠宗一郎。' },
+    booth_door: { name: 'ブースの防音扉', cat: '物', desc: 'ON AIRの間、ブースの防音扉は閉まる。中にいると、外の足音や話し声はまったく聞こえない。' },
+    log: { name: '古賀の操作ログ', cat: '記録', desc: '24:00〜25:05、卓の操作が毎分、途切れずに記録されている。古賀は持ち場を離れていない。', tl: [['24:00', '古賀の操作ログが始まる（25:05まで途切れなし）']] },
+    phone_memo: { name: '受付メモ', cat: '記録', desc: '24:12 非通知（予告電話）。24:18〜24:21「漁協のヤスさん」。24:22〜24:27「灯台下暗し」。\nハルは受話器を持ったまま、メモを書き続けていた。', tl: [['24:12', '受付：非通知の予告電話'], ['24:18', '受付：「漁協のヤスさん」（24:21まで）'], ['24:22', '受付：「灯台下暗し」（24:27まで）']] },
+    kuon_away: { name: '久遠の離席', cat: '証言', desc: '24:16ごろ「お手洗いを借りるよ」と受付の後ろを通り、24:27ごろ戻って、そのままブースへ（ハルの話）。', tl: [['24:16', '久遠が「お手洗い」へ'], ['24:27', '久遠が戻って、ブースへ']] },
+    steps_sound: { name: '階段の音', cat: '証言', desc: '24:23ごろ、電話中のハルが、階段のほうから「カン、カン」という音を聞いた。', tl: [['24:23', '階段から「カン、カン」という音']] },
+    sink: { name: '洗面台の黒い跡', cat: '物', desc: '手洗いの洗面台の縁に、黒い汚れがこすりつけてある。誰かがここで手を洗ったらしい。' },
+    vc: { name: 'おもちゃのボイスチェンジャー', cat: '物', desc: '控室のごみ箱の底。丸めた原稿用紙の下に、隠すように捨ててあった。' },
+    haru_scold: { name: '叱られたハル', cat: '証言', desc: '先週、ハルは千景にきつく叱られ、シフトを減らすと言われた（古賀の話）。' }
+  };
+
+  function talk(who, text, opt) { opt = opt || {}; opt.via = 'トークバック'; return say(who, text, opt); }
+  function onair(text, opt) { opt = opt || {}; opt.label = '汐見ルカ（ON AIR）'; return say('ruka', text, opt); }
+  function think(text) { return say('ruka', text, { label: '汐見ルカ（心の声）' }); }
+  function phone(text, opt) { opt = opt || {}; opt.via = '電話'; return say('caller', text, opt); }
+
+
+  // =================================================================== 0. THE HARBOUR ROAD (walk)
+  async function chWalk() {
+    G.person('ruka');
+    var talked = {};
+    await G.walk({
+      scene: 'walk', worldW: 480, start: 40,
+      prompt: '行きたい所をタップすると、ルカが歩きます（キーボードなら ←→ で歩き、Enter で調べる）。\n光っているものは調べられます。灯台の扉まで行けば、局に入ります。',
+      spots: [
+        { id: 'bus', x: 34, face: -1, r: [14, 54, 18, 46], mark: [22, 54], run: async function () {
+          await n('「霧ヶ浦港」。最終バスはもう行ってしまった。');
+        } },
+        { id: 'yasu', x: 132, face: 1, r: [139, 78, 14, 26], mark: [146, 76], run: async function () {
+          await say('yasu', 'おう、ルカちゃん。今夜も聴くぞ。');
+          await say('yasu', '千景さんの“遅刻点灯”、今夜は何分遅れるか、漁協のみんなで賭けてんだ。');
+          await say('yasu', 'そうだ、さっき古賀さんが灯台の階段の手すりを塗ってたぞ。黒いペンキ、ぷんぷん匂わせてな。');
+          talked.yasu = true;
+        } },
+        { id: 'car', x: 222, face: 1, r: [232, 80, 54, 20], mark: [258, 80], run: async function () {
+          await n('黒いセダン。フロントガラスに「鳴海不動産」の駐車証。中には誰もいない。');
+          await think('（灯台を売れってしつこい、あの不動産屋……。こんな時間に、なんでここに）');
+          G.flag('sawCar', true);
+        } },
+        { id: 'sea', x: 350, face: 1, r: [290, 70, 130, 18], mark: [356, 78], run: async function () {
+          SND.play('horn');
+          await n('霧の向こうで、霧笛が低く鳴った。');
+          await n('黒い海。灯台の灯は、まだともっていない。点灯は24時30分だ。');
+        } },
+        { id: 'door', x: 438, face: 1, exit: true, r: [436, 72, 20, 28], mark: [446, 80], run: async function () {
+          G.patchScene({ bellRing: true }); SND.play('bell');
+          await n('灯台の扉を開ける。頭の上で、真鍮の鈴が鳴った。');
+          await n('放送まで、あと30分。');
+        } }
+      ]
+    });
+  }
+
+  // =================================================================== 1. OPENING
+  async function chOpen() {
+    G.setTime('23:30'); G.setOnAir(false);
+    G.setScene('fogscape', { lit: false });
+    await G.caption('1999年12月18日（土）　23:30', 'KIRIGAURA PORT', 2400);
+    await n('霧ヶ浦の岬に、役目を終えた灯台がある。');
+    await n('いまは、小さなラジオ局。\n土曜の真夜中だけ、この灯台はもう一度、海を照らす。');
+    await chWalk();
+    G.setScene('black', {});
+    await G.caption('23:58', 'ON AIR 2 MINUTES', 1300);
+    G.setTime('23:58');
+    G.setScene('booth', { onAir: false, time: '23:58', lampLit: false });
+    G.person('ruka');
+    G.person('koga');
+    await n('ガラスの向こうの副調整室から、技術の古賀さんの声が届く。ブースと連絡をとる「トークバック」だ。');
+    await talk('koga', '本当だ。湿った空気が電波を運ぶ。……二分前だぞ、ルカ。');
+    await say('ruka', 'はいはい。千景さんは？');
+    G.person('chikage');
+    await talk('koga', '上だ。灯室で書き物をしてる。今夜は妙に張り切ってたな。');
+    G.person('haru'); G.person('kuon');
+    await talk('haru', 'ルカさん、久遠先生は控室で原稿を見てます！ お茶もお出ししました！');
+    await n('机の上には、今夜のキューシート（進行表）。', {});
+    G.setScene('cu_cuesheet', {});
+    await say('ruka', '24時13分に『灯台のブルース』。24時30分、記念灯の点灯。25時からゲストコーナー……。');
+    await say('ruka', '曲名は、かかるまで放送では言わない。リスナーには、流れてからのお楽しみ。うちの流儀だ。');
+    G.clue('cue');
+    G.setScene('booth', { onAir: false, time: '23:59', lampLit: false });
+    await talk('koga', '10秒前。');
+    await G.wait(400);
+    G.setOnAir(true); G.setTime('24:00'); SND.play('onair'); G.flash();
+    await n('ON AIRのランプが、白くともる。');
+    await onair('こんばんは。土曜の真夜中、霧ヶ浦灯台FM『ミッドナイト・コール』。お相手は、汐見ルカです。');
+    await onair('今夜も外は真っ白。港の皆さん、足もとに気をつけて。\n24時30分には、いつものように、この灯台に灯がともります。');
+    G.song('オープニング', 0);
+    G.songOff();
+    G.setTime('24:11');
+    await G.caption('24:11', 'REQUEST CALL', 1500);
+    await talk('haru', 'ルカさん、リクエストの電話、一本つなぎます！ ……お名前は、言いたくないそうです。');
+    SND.play('ring'); G.patchScene({});
+    await G.wait(900);
+    await onair('はい、ミッドナイト・コールです。こんばんは。');
+    SND.play('eerie');
+    await G.staticFx(350, 1);
+    await phone('……{g|リクエストを、ひとつ}。');
+    await n('低く、ひずんだ声。機械で変えた声だ。');
+    await phone('『灯台のブルース』を。');
+    await think('（……次にかける予定の曲だ）');
+    await phone('今夜、灯がともる時──');
+    G.fx.static = 1; SND.play('eerie2');
+    await phone('{g|灯台守は、二度と降りてこない}。', { shake: true });
+    G.fx.static = 0;
+    await onair('……もしもし？ それ、どういう意味──');
+    SND.play('hangup');
+    await n('電話は、切れていた。');
+    await onair('……ずいぶん詩的なリクエストでした。では、お届けしましょう。『灯台のブルース』。');
+    G.clue('call');
+    G.setTime('24:13'); G.song('灯台のブルース', 270);
+    await talk('koga', '曲は4分半ある。動くなら今のうちだ。曲が終わる前に、マイクの前に戻れよ。');
+  }
+
+  // =================================================================== 2. BETWEEN THE SONGS
+  async function chKyokkan() {
+    G.setTime('24:13'); G.setOnAir(true); G.song('灯台のブルース', 270);
+    G.setScene('booth', { onAir: true, time: '24:13', lampLit: false });
+    await G.caption('曲間タイム', 'BETWEEN THE SONGS', 1800);
+    await n('【曲間タイム】\n曲が流れている間だけ、ブースを離れて動ける。\n動けるのは【3回】まで。曲が終わる前に戻ろう。');
+    G.hintFn = function () { return { from: '霧の中の灯台', text: '曲の合間に動くなら、灯台の中にいる人たちの話を聞いて回るのがいいと思います。上の灯室まで行く時間は……さすがにないかも？' }; };
+    var done = {}, acts = 0, times = ['24:14', '24:15', '24:16'], left = ['3:10', '2:05', '1:00'];
+    while (acts < 3) {
+      G.setScene('booth', { onAir: true, time: G.st.time, lampLit: false });
+      var opts = [
+        { text: '副調整室の古賀さんに話を聞く', cls: done.koga ? 'done' : '', tag: done.koga ? '済' : '' },
+        { text: '電話受付のハルちゃんに話を聞く', cls: done.haru ? 'done' : '', tag: done.haru ? '済' : '' },
+        { text: 'ゲスト控室の久遠先生を訪ねる', cls: done.guest ? 'done' : '', tag: done.guest ? '済' : '' },
+        { text: '螺旋階段の下から上をうかがう', cls: done.stairs ? 'done' : '', tag: done.stairs ? '済' : '' },
+        { text: 'ハガキを読む（ヒント）', cls: 'done', tag: G.tf('残り{0}', G.st.hints) }
+      ];
+      G.prompt(G.tf('残り行動：【{0}回】　どこへ行く？', 3 - acts));
+      var c = await G.choose(opts);
+      if (c === 4) { await G.useHint(); continue; }
+      var key = ['koga', 'haru', 'guest', 'stairs'][c];
+      if (done[key]) { await n('そこはもう調べた。ほかを当たろう。'); continue; }
+      done[key] = true; G.setTime(times[acts]); G.songLeft(G.tf('残り {0}', left[acts]));
+      SND.play('door');
+      if (key === 'koga') await visitKoga();
+      if (key === 'haru') await visitHaru();
+      if (key === 'guest') await visitGuest(acts);
+      if (key === 'stairs') await visitStairs();
+      acts++;
+      if (acts === 2) await chikageIntercom();
+    }
+    G.setTime('24:17'); G.songLeft('残り 0:05');
+    G.setScene('booth', { onAir: true, time: '24:17', lampLit: false });
+    await n('曲が終わる。ルカはブースへ駆け戻り、マイクのフェーダーに指をかけた。');
+    G.songOff();
+  }
+  async function visitKoga() {
+    G.setScene('subcon', { tapeRolling: true, rukaInBooth: false, onAir: true });
+    await say('koga', '非通知だった。声は機械で変えてる。あの割れ方は、おもちゃのボイスチェンジャーだな。');
+    await say('koga', '……鳴海不動産の線もある。灯台を売れってしつこい、あの連中だ。');
+    await say('koga', '先月は脅しまがいの手紙まで来た。局長は笑って破り捨ててたがな。');
+    G.clue('narumi');
+    await say('ruka', '「灯がともる時」って言ってた。点灯は24時30分……。');
+    await say('koga', 'あの人は毎晩、灯室のスイッチを自分の手で入れる。几帳面なくせに、点灯だけは決まって二、三分遅れるんだ。');
+    await say('koga', '本人いわく「灯台守の儀式」だとさ。タイマーなんて無粋なものは使わない、ってな。');
+    G.clue('koga_light');
+    await say('koga', '……ああ、それと。23時ごろ、螺旋階段の手すりを黒く塗り直した。まだ乾いてねえから、触るなよ。');
+    G.clue('paint');
+  }
+  async function visitHaru() {
+    G.setScene('phone', { lineLit: -1 });
+    await say('haru', 'ル、ルカさん……。さっきの電話、私がつないだんです。すみません、変な人だって気づかなくて……。');
+    await say('ruka', 'ねえ。今夜のキューシートのコピー、何部作った？');
+    await say('haru', '3部です。副調整室の古賀さんと、ここの受付と……あと、控室の久遠先生に。進行を確認したいっておっしゃったので。');
+    G.clue('cue', G.CLUES.cue.desc + '\nコピーは3部。副調整室（古賀）、電話受付（ハル）、ゲスト控室（久遠）。原本はブースのルカ。');
+    await say('ruka', '今夜、外から誰か来た？');
+    await say('haru', 'いいえ。玄関の鈴は、先生がいらした23時40分から一度も鳴ってません。裏口はいつも内側から鎖ですし。');
+    G.clue('door');
+  }
+  async function visitGuest(acts) {
+    if (acts <= 1) {
+      G.setScene('guest', { kuonThere: true });
+      await say('kuon', 'やあ、汐見くん。曲の間に抜けてきたのかい。');
+      await say('ruka', '先生、放送は聴いてました？');
+      await say('kuon', 'いや、ラジオは切っていたよ。原稿に集中したくてね。');
+      await say('ruka', 'さっき、番組に変な電話があったんです。予告みたいな。');
+      await say('kuon', 'ほう。「灯がともる時」、か。……ずいぶん芝居がかった電話の主だね。');
+      await think('（……あれ？ 私、電話の言葉まで話したっけ）');
+      G.clue('slip');
+      await n('テーブルの原稿用紙は、すべて鉛筆書きだった。');
+      await say('kuon', '私は鉛筆しか使わない。書いては消し、消しては書く。物書きなんて、そんなものさ。');
+      G.clue('pencil');
+      await n('糊のきいた白いシャツ。袖口まで、真っ白だ。');
+      G.flag('cleanCuff', true);
+    } else {
+      G.setScene('guest', { kuonThere: false });
+      await n('控室には誰もいない。');
+      await say('haru', '先生なら、さっきお手洗いに行かれましたよ！', { label: '真壁ハル（廊下から）' });
+      await n('テーブルの原稿用紙は、すべて鉛筆書き。開いたままの筆箱にも、鉛筆と消しゴムしか入っていない。');
+      G.clue('pencil', '久遠の原稿はすべて鉛筆書き。筆箱にも鉛筆と消しゴムだけ。');
+      G.flag('sawKuonAway', true);
+    }
+  }
+  async function visitStairs() {
+    G.setScene('stairs', {});
+    await n('灯室へ続く、鉄の螺旋階段。72段。\n見上げると、闇の中で手すりがとぐろを巻いている。');
+    await n('手すりには「ペンキ塗りたて」の札。黒いペンキが、まだ濡れて光っている。');
+    G.clue('paint');
+    await n('上から物音はしない。千景さんは、灯室で書き物をしているはずだ。');
+    await think('（上まで往復したら、曲が終わる。……今は戻ろう）');
+  }
+  async function chikageIntercom() {
+    SND.play('onair');
+    await n('壁のインターホンが鳴った。');
+    await say('chikage', 'ルカ？ さっきの電話、上でも聞いてたわ。', { via: 'インターホン' });
+    await say('chikage', 'イタズラよ。気にしないで。放送は、絶対に止めないこと。', { via: 'インターホン' });
+    await say('chikage', 'それと……25時のゲストコーナー。台本どおりにね。私が上から入るから。', { via: 'インターホン' });
+    await say('chikage', '今夜は、ちょっと大事な話をするつもりなの。', { via: 'インターホン' });
+    G.setTime('24:15');
+    G.clue('intercom');
+  }
+
+  // =================================================================== 3. THE LIGHT
+  async function chLight() {
+    G.hintFn = null;
+    G.setTime('24:17'); G.setOnAir(true);
+    G.setScene('booth', { onAir: true, time: '24:17', lampLit: false });
+    await onair('お届けしたのは『灯台のブルース』でした。……さあ、ハガキを読みましょう。');
+    await onair('ペンネーム「港の猫」さん。\n「毎週、千景さんの“遅刻点灯”を楽しみにしています。24時30分ぴったりに点いたことは、私の知る限り一度もありません。今夜は何分遅れるか、家族で当てっこします」');
+    G.clue('postcard_late');
+    G.song('霧笛のワルツ', 0);
+    G.setTime('24:28'); G.patchScene({ time: '24:28' });
+    SND.play('door');
+    await say('kuon', '失礼。少し早いが、ブースの空気に慣れておきたくてね。');
+    await n('防音扉が、重い音を立てて閉まる。ブースの中には、外の物音がまったく届かない。');
+    await say('ruka', 'どうぞ。ゲストコーナーは25時からです。……あ、先生、袖口が。');
+    G.setScene('cu_cuff', {});
+    await n('白いシャツの袖口に、黒い汚れがついている。');
+    await say('kuon', 'ん？ ……ああ、インクだよ。万年筆のね。物書きの勲章さ。');
+    if (G.flag('cleanCuff')) {
+      await think('（……さっき控室で会ったときは、真っ白だったのに）');
+      G.clue('cuff', G.CLUES.cuff.desc + '\n24時14分ごろ控室で会ったときは、袖口は真っ白だった。');
+    } else G.clue('cuff');
+    G.setScene('booth', { onAir: true, time: '24:29', lampLit: false });
+    G.songOff();
+    await talk('haru', '24時30分です！');
+    SND.play('jiho'); await G.wait(3000);
+    G.setTime('24:30'); G.patchScene({ lampLit: true, time: '24:30' }); G.flash();
+    await n('時報が鳴りおわると同時に、卓の記念灯ランプが白くともった。');
+    await onair('……点きました！ 霧ヶ浦灯台、ただいま点灯です。しかも──ぴったり24時30分。千景さん、やればできるじゃないですか。');
+    await say('kuon', '……灯が、ともったね。');
+    G.clue('light2430');
+    G.setScene('fogscape', { lit: true });
+    await n('霧の海に、灯台の光が回りはじめる。');
+    G.setTime('24:40'); G.setScene('booth', { onAir: true, time: '24:40', lampLit: true });
+    await talk('koga', 'ハル、すまんがコーヒーを頼む。');
+    await n('ガラスの向こうを、ハルが給湯室へ歩いていく。十分ほどして、カップを持って戻ってきた。');
+    G.clue('haru_away');
+    G.setTime('25:00'); G.patchScene({ time: '25:00' });
+    await onair('25時です。ここからはゲストコーナー。霧ヶ浦が生んだ作家、久遠宗一郎さんをお迎えしています。');
+    await say('kuon', 'こんばんは、久遠です。この灯台の放送には、昔から縁があってね。', { label: '久遠宗一郎（ON AIR）' });
+    await onair('受賞作『潮の名前』は、海で亡くなった少女の物語ですね。');
+    await say('kuon', 'ああ。あれは、すべて私の想像から生まれた物語だ。一行残らずね。', { label: '久遠宗一郎（ON AIR）' });
+    await onair('では、今夜はうちの局長から、先生に質問があるそうです。千景さん、どうぞ。');
+    await G.staticFx(500, 0.4);
+    await n('……返事がない。');
+    await talk('koga', 'インターホンにも出ねえ。');
+    G.setTime('25:03'); G.song('霧笛のワルツ', 0);
+    await say('ruka', '古賀さん、卓をお願い。上を見てくる。');
+    G.songOff();
+    G.setScene('stairs', {});
+    for (var i = 0; i < 4; i++) { SND.play('step'); await G.wait(160); }
+    await n('とっさに手すりをつかんだ。──ぬるり、とした感触。');
+    await say('ruka', 'っ……ペンキ！', { shake: true });
+    await n('手のひらが黒く汚れている。塗ったばかりの、黒いペンキだ。');
+    G.clue('paint', '螺旋階段の手すりは、23時ごろ古賀が黒く塗ったばかり。まだ乾いていない。\n触れれば手や袖に必ず付き、簡単には落ちない。ルカも手のひらを汚した。');
+    G.setScene('black', {}); SND.play('door');
+    G.setTime('25:05');
+    await n('灯室の扉を、開けた。');
+    G.setScene('lamproom', { body: true, lit: true });
+    G.flash('purple'); SND.play('heart'); G.shake();
+    await n('回るレンズの光の下に──');
+    await n('千景さんが、倒れていた。');
+    await say('haru', 'きゃああああっ！', { sfx: 'scream', shake: true });
+    await n('頭のまわりに、血だまりが広がっている。\n脈は……ない。体は、もう冷えはじめていた。');
+    await say('haru', 'う、うそ……。だって、さっき灯が点いたばかりで……24時30分には、生きてたのに……。');
+    await say('ruka', '古賀さん、警察と救急を。……千景さんが、殺されてる。');
+    await G.caption('25:08', '', 1200);
+    await say('koga', '……県道は霧で通行止めだそうだ。警察が着くまで、一時間はかかる。', { via: 'インターホン' });
+    await say('ruka', '……止めない。あの電話の主は、きっとこの放送を聴いてる。');
+    await say('koga', '……わかった。テープの音楽で25時50分まではつなぐ。それ以上は無理だ。', { via: 'インターホン' });
+  }
+
+  // =================================================================== 4. FIRST DEDUCTION
+  async function chFirst() {
+    G.setTime('25:10'); G.setOnAir(true);
+    G.setScene('lamproom', { body: true, lit: true });
+    SND.play('step'); await G.wait(300);
+    await say('kuon', '何があった！ ……なんてことだ。');
+    await say('kuon', 'あの予告電話だ。外の人間の仕業に違いない。鳴海とかいう不動産屋が、この灯台を狙っていたと聞いたよ。');
+    if (G.flag('sawCar')) {
+      await think('（そういえば来るとき、表に鳴海不動産の黒い車が停まってた。中は空っぽだった）');
+    }
+    if (!G.hasClue('door')) {
+      await say('haru', 'で、でも……玄関の鈴は、先生がいらした23時40分から一度も鳴ってないし、裏口は内側から鎖なのに……。');
+      G.clue('door');
+    }
+    await think('（本当に、外の誰か？ ……整理しよう）');
+    await G.caption('推理', 'DEDUCTION', 1600);
+    await n('【推理パート】\n間違えると【電波】が1本減る。5本すべて失うと「放送事故」。推理は、はじめからやり直しだ。');
+    G.hintFn = function () { return { from: '港の猫', text: '曲名って、かかるまで内緒なんですよね。電話の人は、どうして知ってたんだろう。玄関の鈴の音も、ラジオでよく聞こえますよね。' }; };
+    await G.phase(async function () {
+      G.setScene('lamproom', { body: true, lit: true });
+      await G.askChoice('予告電話の主は、どこにいた人物？', ['灯台の外にいた人物', '灯台の中にいた人物'], 1, 'いや……外の人間だとすると、説明できないことがある。');
+      await say('ruka', '電話の主は『灯台のブルース』をリクエストした。……私が、次にかけるつもりだった曲を。');
+      await G.presentAsk('電話の主が「灯台の中」の人間だと言える根拠は？', ['cue'], 'それじゃ、電話の主が中にいたとは言えない。');
+      await say('ruka', '曲名は、かかるまで放送では言わない。あの時点で次の曲を知っていたのは、キューシートを見た人だけ。');
+      await G.presentAsk('外から誰かが忍びこんで、千景さんを襲った可能性は？', ['door'], 'それじゃ、外から人が来なかったとは言えない。');
+      await say('ruka', '玄関の鈴は23時40分から鳴っていない。裏口は内側から鎖。……外からは、誰も入っていない。');
+      await say('ruka', 'つまり。千景さんを殺した犯人は──', {});
+      await say('ruka', '今、この灯台の中にいる。', { shake: true, flash: true });
+    });
+    await say('kuon', '……我々の中に、だと？');
+    await think('（古賀さん、ハルちゃん、久遠先生。……そして、私）');
+    await say('ruka', '警察が来るまで、あと四十分。……調べよう。');
+  }
+
+  // =================================================================== 5. INVESTIGATION
+  var KEYS = ['timer', 'yakochu', 'novel', 'pencil', 'booth_door', 'vc', 'phone_memo', 'log', 'kuon_away', 'koga_light'];
+  var WHERE = { timer: '灯室', yakochu: '灯室', novel: 'ゲスト控室', pencil: 'ゲスト控室', booth_door: '放送ブース', vc: 'ゲスト控室', phone_memo: '電話受付', log: '副調整室', kuon_away: '電話受付', koga_light: '副調整室' };
+  var HINTS = {
+    timer: { from: '灯台下暗し', text: '昔の番組で聞いたんですけど、灯室の壁には、昔の灯台守が使っていた古い機械がまだ残ってるんですよね？' },
+    yakochu: { from: '夜の釣り人', text: '大事なものは、最後まで手放さないものですよね。手の中まで、よく見てあげてください。' },
+    novel: { from: '文学少女A', text: '久遠先生の『潮の名前』、第三章が大好きです。誰かの言葉に、よく似ている気がして……。' },
+    pencil: { from: '消しゴム派', text: '作家さんって、何で原稿を書くんでしょう。万年筆？ それとも……？' },
+    booth_door: { from: 'ラジオ少年', text: '放送ブースって、ON AIRのランプが点いてる間は、外の音が入らないようになってるんですよね？' },
+    vc: { from: '掃除当番', text: 'いらないものって、つい部屋のごみ箱に捨てちゃいますよね。' },
+    phone_memo: { from: '漁協のヤス', text: 'さっき電話でつないでもらったよ。ハルちゃん、熱心にメモを取ってたなあ。' },
+    log: { from: '機械好き', text: '放送の卓って、操作の記録が紙に残るんですよね？' },
+    kuon_away: { from: '灯台下暗し', text: '電話でハルちゃんと話してる時、誰かが後ろを通っていったみたいでしたよ。' },
+    koga_light: { from: '港の猫', text: '千景さんの点灯のこと、古賀さんならよく知ってると思います。' }
+  };
+  function missing() { return KEYS.filter(function (k) { return !G.hasClue(k); }); }
+
+  function kogaTopics() {
+    return [
+      { t: '点灯の習慣について', run: async function () {
+        await say('koga', 'あの人は毎晩、灯室のスイッチを自分の手で入れる。几帳面なくせに、点灯だけは決まって二、三分遅れるんだ。');
+        await say('koga', 'タイマーなんて無粋なものは使わない、ってのが口癖だった。');
+        G.clue('koga_light');
+      } },
+      { t: '手すりのペンキについて', run: async function () {
+        await say('koga', '23時ごろ、俺が塗った。錆がひどかったんでな。手袋をはめて、局長が上がったあとにな。');
+        await say('koga', '塗ったのは螺旋階段の手すりだけだ。今夜この灯台で、ほかにペンキなんぞ使っちゃいねえ。');
+        G.clue('paint', G.clueDesc('paint') + '\n今夜ペンキを塗ったのは、この手すりだけ（古賀の話）。');
+        G.flag('paintOnly', true);
+      } },
+      { t: '古賀さんは、ずっとどこに？', run: async function () {
+        await say('koga', 'ON AIRの間、俺は卓から一歩も離れてねえ。お前もガラス越しに見てただろう。');
+        await say('koga', '疑うなら、そこのログを見ろ。操作の記録が毎分残ってる。');
+      } },
+      { t: 'ハルちゃんのこと', run: async function () {
+        await say('koga', '先週、局長にこっぴどく叱られてた。シフトを減らすとまで言われてな。');
+        G.clue('haru_scold');
+      } },
+      { t: '夜光虫のこと', hidden: function () { return !G.hasClue('yakochu'); }, run: async function () {
+        await say('koga', '夜光虫……懐かしい名前だ。昔、局長が担当してた「ハガキ物語」のコーナーに、毎週すごい話を書いてきた子だ。');
+        await say('koga', '96年の秋に、ぱたりと来なくなった。……海で亡くなったと、局長が言ってた。');
+        await say('koga', 'あのコーナーの審査員か？ ……久遠先生だよ。');
+        G.clue('yakochu_past');
+      } }
+    ];
+  }
+  function haruTopics() {
+    return [
+      { t: '24時15分から30分ごろのこと', run: async function () {
+        await say('haru', 'えっと……24時16分ごろ、先生が「お手洗いを借りるよ」って、私の後ろを通っていきました。');
+        await say('haru', '戻ってきたのは……27分ごろです。そのまま、ブースのほうへ。');
+        G.clue('kuon_away');
+        await say('haru', 'あ……それと。23分ごろだったかな。電話中に、階段のほうから「カン、カン」って音が聞こえた気がします。');
+        G.clue('steps_sound');
+      } },
+      { t: 'ハルちゃんは、その間どこに？', run: async function () {
+        await say('haru', 'ずっと受付です。24時18分からは、漁協のヤスさん。22分からは「灯台下暗し」さんの電話を受けてました。');
+      } },
+      { t: '24時40分の離席について', run: async function () {
+        await say('haru', 'コーヒーを淹れに給湯室に行っただけです！ 階段なんて上がってません！');
+      } },
+      { t: '千景さんに叱られたこと', hidden: function () { return !G.hasClue('haru_scold'); }, run: async function () {
+        await say('haru', '……本当です。私がハガキの整理を間違えて、昔のハガキの箱をごちゃごちゃにしちゃって。');
+        await say('haru', 'でも局長、その箱の中の一枚を、すごく大事そうに見てました。怒ってたっていうより……泣きそうな顔で。');
+      } }
+    ];
+  }
+  function kuonTopics() {
+    return [
+      { t: '24時15分ごろ、どこに？', run: async function () {
+        await say('kuon', '腹の具合が悪くてね。手洗いにこもっていた。年は取りたくないものだ。');
+      } },
+      { t: '袖口の汚れについて', run: async function () {
+        await say('kuon', '言っただろう。万年筆のインクだ。');
+        if (G.hasClue('pencil')) await think('（万年筆……？）');
+      } },
+      { t: '犯人について', run: async function () {
+        await say('kuon', '24時30分に灯がともった。それ以降に上へ行けた者は……私の口からは、言いにくいがね。');
+        await n('久遠は、受付のほうへちらりと目をやった。');
+      } }
+    ];
+  }
+  async function talkMenu(who, topics) {
+    var heard = G.st.flags['heard_' + who] || {};
+    for (;;) {
+      var vis = topics().filter(function (x) { return !x.hidden || !x.hidden(); });
+      var opts = vis.map(function (x) { return { text: x.t, cls: heard[x.t] ? 'done' : '', tag: heard[x.t] ? '済' : '' }; });
+      opts.push({ text: 'もどる', cls: 'done' });
+      G.prompt(G.tf('{0}に、何を聞く？', G.T(G.CHARS[who].name)));
+      var c = await G.choose(opts);
+      if (c === vis.length) break;
+      heard[vis[c].t] = true; G.st.flags['heard_' + who] = heard;
+      await vis[c].run();
+    }
+  }
+
+  async function chSearch() {
+    G.setTime('25:12'); G.setOnAir(true);
+    await G.caption('調査', 'INVESTIGATION', 1500);
+    await n('【調査】\n画面をタップして調べよう。光っている所は、まだ調べていない場所。\n「移動」で灯台の中を歩ける。手がかりが揃ったら「推理する」。');
+    G.hintFn = function () { var m = missing(); return m.length ? HINTS[m[0]] : { from: '港の猫', text: '材料は揃ったみたいですね。ルカさん、推理を始めましょう！' }; };
+    var locs = {
+      lamproom: { name: '灯室', scene: 'lamproom', desc: '72段の上。千景さんが倒れている。', state: function () { return { body: true, lit: true, cardTaken: G.hasClue('yakochu'), memoTaken: G.hasClue('memo') }; }, spots: function () {
+        return [
+          { id: 'body', r: [32, 90, 66, 22], mark: [80, 98], run: async function () {
+            await n('千景さんは、頭を強く殴られている。');
+            await n('血だまりは縁から乾きはじめていた。体も、もう冷えはじめている。');
+            await think('（灯がともってから、まだ四十分ちょっと。……それにしては、冷たい）');
+            G.clue('body');
+          } },
+          { id: 'weapon', r: [19, 93, 10, 17], mark: [24, 94], run: async function () {
+            await n('灯台の形をした真鍮の文鎮。開局5周年の記念品だ。血がついている。');
+            G.clue('weapon');
+          } },
+          { id: 'hand', r: [66, 74, 14, 12], mark: [75, 79], hidden: function () { return G.hasClue('yakochu'); }, run: async function () {
+            await n('千景さんの右手が、何かを握りしめている。……ハガキだ。');
+            G.setScene('cu_postcard', { blood: true });
+            await n('古いハガキ。1995年の消印。差出人は、ペンネーム「夜光虫」。');
+            await n('細い字で、物語の一節が書かれている。\n「潮が名前を呼ぶ夜、少女は灯台の灯を数えた。ひとつ、ふたつ、みっつ。数え終わるまでに、あの人は帰ってくると信じて」');
+            G.clue('yakochu');
+            G.setScene('lamproom', locs.lamproom.state());
+          } },
+          { id: 'memo', r: [8, 52, 38, 8], mark: [35, 55], run: async function () {
+            await n('机の上に、千景さんの字で書かれた台本メモ。');
+            await n('「25:00 久遠先生へ。『潮の名前』第三章の一節は、どこから？」\n「今夜、ぜんぶ電波に乗せる。夜光虫のために」');
+            G.clue('memo'); G.patchScene({ memoTaken: true });
+          } },
+          { id: 'timer', r: [130, 38, 22, 26], mark: [141, 44], run: async function () {
+            G.setScene('cu_timer', {});
+            await n('壁の箱の中に、古い機械式のタイマー。灯具の電源コードが、ここにつながっている。');
+            await n('時刻を決めるピンは、ひとつしか差さっていない。──24時30分。');
+            await n('まわりは埃だらけなのに、文字盤の縁に、新しい指の跡がある。');
+            await say('ruka', 'タイマー……？ 千景さんは、こんなもの使わないはずなのに。');
+            G.clue('timer');
+            G.setScene('lamproom', locs.lamproom.state());
+          } },
+        ];
+      } },
+      stairs: { name: '螺旋階段', scene: 'stairs', desc: '灯室へ続く鉄の階段。手すりは塗りたて。', spots: function () {
+        return [
+          { id: 'rail', r: [36, 36, 70, 40], mark: [58, 58], run: async function () {
+            await n('手すりの黒いペンキは、まだ乾いていない。ルカの手のひらにも、同じ黒がこびりついている。');
+          } },
+          { id: 'wc', r: [0, 58, 15, 62], mark: [7, 84], run: async function () {
+            await n('手洗いの中。洗面台の縁に、黒い汚れが少しこすりつけてある。');
+            await think('（誰かが、ここで手を洗った……？）');
+            G.clue('sink');
+          } },
+        ];
+      } },
+      booth: { name: '放送ブース', scene: 'booth', desc: 'ルカの持ち場。テープの音楽が流れている。', state: function () { return { onAir: true, time: G.st.time, lampLit: true }; }, spots: function () {
+        return [
+          { id: 'onair', r: [12, 6, 44, 16], mark: [34, 14], run: async function () {
+            await n('ON AIRのランプ。これが点いている間、ブースの防音扉は閉まる。');
+            await n('中にいると、外の足音も話し声も、まったく聞こえない。生放送に雑音を入れないためだ。');
+            await think('（24時28分から25時すぎまで、久遠先生はずっとこの中にいた）');
+            G.clue('booth_door');
+          } },
+        ];
+      } },
+      subcon: { name: '副調整室', scene: 'subcon', desc: '古賀さんの持ち場。', state: function () { return { tapeRolling: true, rukaInBooth: false }; }, spots: function () {
+        return [
+          { id: 'koga', r: [66, 30, 32, 32], mark: [82, 32], run: async function () { await talkMenu('koga', kogaTopics); } },
+          { id: 'log', r: [114, 66, 38, 44], mark: [132, 76], run: async function () {
+            await n('卓の操作ログ。24時から25時05分まで、毎分、古賀さんの操作が途切れずに印字されている。');
+            G.clue('log');
+          } },
+        ];
+      } },
+      phone: { name: '電話受付', scene: 'phone', desc: 'ハルちゃんの持ち場。玄関の横。', state: function () { return { lineLit: -1 }; }, spots: function () {
+        return [
+          { id: 'haru', r: [58, 44, 32, 32], mark: [74, 46], run: async function () { await talkMenu('haru', haruTopics); } },
+          { id: 'memo', r: [14, 82, 42, 32], mark: [34, 94], run: async function () {
+            await n('ハルちゃんの受付メモ。\n24:12 非通知（予告電話）\n24:18〜24:21 漁協のヤスさん\n24:22〜24:27 灯台下暗し さん');
+            G.clue('phone_memo');
+          } },
+          { id: 'rack', r: [118, 12, 34, 38], mark: [136, 20], run: async function () {
+            await n('昔のハガキを綴じたファイル。「ハガキ物語」コーナー、1994〜1996年。');
+            if (G.hasClue('yakochu')) {
+              await n('「夜光虫」の名前が、毎週のように並んでいる。最後の一枚は1996年の秋。');
+              await n('ファイルの表紙には、当時の審査員の名前。──久遠宗一郎。');
+              G.clue('yakochu_past');
+            } else await n('ペンネームがずらりと並んでいる。今は、どれが大事なのかわからない。');
+          } },
+        ];
+      } },
+      guest: { name: 'ゲスト控室', scene: 'guest', desc: '久遠先生が待っている。', state: function () { return { kuonThere: true, vcSeen: G.hasClue('vc') }; }, spots: function () {
+        return [
+          { id: 'kuon', r: [30, 38, 32, 32], mark: [46, 40], run: async function () { await talkMenu('kuon', kuonTopics); } },
+          { id: 'ms', r: [39, 77, 22, 10], mark: [49, 80], run: async function () {
+            await n('久遠先生の原稿。すべて鉛筆書きだ。開いた筆箱にも、鉛筆と消しゴムしか入っていない。');
+            if (!G.hasClue('pencil')) G.clue('pencil', '久遠の原稿はすべて鉛筆書き。筆箱にも鉛筆と消しゴムだけ。');
+          } },
+          { id: 'book', r: [92, 79, 13, 8], mark: [98, 80], run: async function () {
+            if (G.hasClue('yakochu')) {
+              await n('久遠宗一郎『潮の名前』。付箋のついた第三章を開く。');
+              await n('「潮が名前を呼ぶ夜、少女は灯台の灯を数えた。ひとつ、ふたつ、みっつ。数え終わるまでに、あの人は帰ってくると信じて」');
+              await say('ruka', '……夜光虫のハガキと、一字一句、同じ。', { shake: true });
+              G.clue('novel');
+            } else await n('久遠宗一郎『潮の名前』。去年、大きな文学賞をとった。第三章に付箋がついている。');
+          } },
+          { id: 'trash', r: [126, 88, 22, 28], mark: [137, 96], run: async function () {
+            G.setScene('cu_voicechanger', {});
+            await n('ごみ箱の底。丸めた原稿用紙の下に、何か硬いものがある。');
+            await n('──おもちゃのボイスチェンジャーだ。');
+            G.clue('vc');
+            G.setScene('guest', locs.guest.state());
+          } },
+        ];
+      } }
+    };
+    await G.explore({
+      locs: locs, start: 'lamproom',
+      deduce: async function () {
+        var m = missing();
+        if (m.length) {
+          var places = []; m.forEach(function (k) { if (places.indexOf(WHERE[k]) < 0) places.push(WHERE[k]); });
+          await think('（……まだ、何かが足りない気がする）');
+          await n(G.tf('まだ調べ足りない場所：{0}', places.map(G.T).join(G.T('、'))));
+          return false;
+        }
+        var c = await G.choose(['推理を始める（調査は終わりになる）', 'もう少し調べる']);
+        return c === 0;
+      },
+      deduceReady: function () { return missing().length === 0; }
+    });
+  }
+
+  // =================================================================== 6. NOISE (testimony)
+  async function chNoise() {
+    G.setTime('25:50'); G.setOnAir(true);
+    G.setScene('booth', { onAir: true, time: '25:50', lampLit: true });
+    await G.caption('25:50', 'THE BOOTH', 1400);
+    await talk('koga', 'テープが終わる。あと10分で26時、エンディングだ。');
+    await say('kuon', '汐見くん。警察を待つまでもない。状況は明らかだ。');
+    await say('kuon', '24時30分、灯がともった。千景さんはその時まで生きていた。それから25時までに上へ行けたのは、誰だ？');
+    await say('kuon', '私はずっとこのブースで、君の隣にいた。古賀さんは卓の前。……真壁くん。君は24時40分から10分、席を外していたね。');
+    await say('haru', 'わ、私じゃない！ 私、コーヒーを……！', { shake: true });
+    await say('kuon', 'それに、私は聞いたんだよ。24時45分ごろ、階段を上がっていく足音をね。');
+    await think('（……ノイズが混じってる。拾わなきゃ）');
+    await G.caption('ノイズを拾え', 'FIND THE NOISE', 1600);
+    await n('【ノイズを拾え】\n証言の中から嘘を選び、それとぶつかる手がかりをつきつけよう。');
+    G.hintFn = function () { return { from: 'ラジオ少年', text: '灯がともったからって、灯台守がスイッチを入れたとは限りませんよね。それと、ブースの中って外の音が聞こえるんでしたっけ？' }; };
+    await G.phase(async function () {
+      G.setScene('booth', { onAir: true, time: '25:50', lampLit: true });
+      await G.testimony({
+        who: 'kuon', title: '久遠の証言　その1',
+        lines: [
+          { key: 'a', text: '24時30分、灯がともった。千景さんは、その時まで生きていたんだ。' },
+          { key: 'b', text: '24時30分から25時まで、私はずっとこのブースにいた。' },
+          { key: 'c', text: '24時45分ごろ、階段を上がっていく足音を、私はこの耳で聞いた。' },
+          { key: 'd', text: '上へ行けたのは、24時40分に席を外していた真壁くんだけだ。' }
+        ],
+        need: ['a', 'c'],
+        wrong: function (k, id) {
+          if (k === 'b') return '……それは事実だ。私自身が見ている。ほかを当たろう。';
+          if (k === 'd') return 'これは結論にすぎない。崩すなら、その前提のほうだ。';
+          return 'その手がかりでは、この証言は崩れない。';
+        },
+        pairs: {
+          a: { ok: ['timer'], run: async function () {
+            await say('ruka', '灯をともしたのは、千景さんじゃありません。灯室の壁に、古い機械式タイマーがありました。差してあったピンは、24時30分の一本だけ。');
+            await say('kuon', '……ふん。千景さんが自分で仕掛けたのかもしれないだろう。');
+            await G.presentAsk('千景さんが自分でタイマーを使ったはずがない。そう言える根拠は？', ['koga_light', 'postcard_late'], 'それでは、千景さんがタイマーを使わなかったとは言えない。');
+            await say('ruka', '千景さんは毎晩、自分の手でスイッチを入れていた。だから毎週、二、三分遅れる。「遅刻点灯」は、リスナーの楽しみでした。');
+            await say('ruka', 'それが今夜だけ、時報とぴったり同時。……点けたのは千景さんの手じゃない。タイマーです。');
+            await say('ruka', '千景さんが確かに生きていたのは、24時15分のインターホンまで。犯行は──24時15分から30分の間。', { shake: true });
+            G.flag('timeBroken', true);
+          } },
+          c: { ok: ['booth_door'], run: async function () {
+            await say('ruka', 'ありえません。ON AIRの間、ブースの防音扉は閉まっています。中にいたら、外の足音なんて聞こえない。');
+            await say('kuon', '……聞こえた、気がしただけだ。言葉のあやだよ。');
+            await say('ruka', '先生。……どうして、ハルちゃんを犯人にしたいんですか。', { shake: true });
+          } }
+        }
+      });
+      await G.askChoice('24時15分から30分の間に、持ち場を離れていたのは？', ['古賀鉄郎', '真壁ハル', '久遠宗一郎'], 2, '……違う。その人には、その時間の記録がある。');
+      await G.presentAsk('古賀さんとハルちゃんが、その時間ずっと持ち場にいたと言える記録は？（どちらか一つ）', ['log', 'phone_memo'], 'それじゃ、二人がその場にいたとは言えない。');
+      await say('ruka', '古賀さんの操作は毎分ログに残っている。ハルちゃんは24時18分から27分まで、リスナーと電話していた。');
+      await say('ruka', '24時16分から27分。「お手洗い」に立っていたのは──久遠先生、あなただけです。', { flash: true });
+      await say('kuon', '……馬鹿馬鹿しい。私は手洗いにいた。それだけだ。');
+      await G.testimony({
+        who: 'kuon', title: '久遠の証言　その2',
+        lines: [
+          { key: 'e', text: '腹の具合が悪くて、手洗いにこもっていただけだ。' },
+          { key: 'f', text: '階段になど、一歩も近づいていない。' },
+          { key: 'g', text: '袖口の汚れは、万年筆のインクだ。' },
+          { key: 'h', text: '予告電話？ 私は控室で原稿を書いていた。電話などかけていない。' }
+        ],
+        need: ['g', 'h'],
+        wrong: function (k) {
+          if (k === 'e') return '手洗いにいなかったと言える決め手は、これじゃない……。';
+          if (k === 'f') return 'このままでは「近づいていない」を崩せない。まず、別の嘘をはがさないと。';
+          return 'その手がかりでは、この証言は崩れない。';
+        },
+        pairs: {
+          g: { ok: ['pencil'], run: async function () {
+            await say('ruka', '先生は鉛筆しか使わない。ご自分で、そうおっしゃいました。控室の原稿も、筆箱の中も、鉛筆だけです。');
+            await say('kuon', '……どこかで付いた汚れだろう。');
+            await G.presentAsk('久遠の袖口の黒い汚れの正体は？', ['paint'], 'それでは、汚れの正体はわからない。');
+            await say('ruka', '黒いペンキです。今夜この灯台でペンキが塗られていたのは、螺旋階段の手すりだけ。23時に古賀さんが塗ったばかりの。');
+            await say('ruka', '私も、さっき灯室へ駆けあがるときにつかんで──このとおり。', { shake: true });
+            await n('ルカは、黒く汚れた手のひらを開いて見せた。');
+            await say('kuon', '…………。');
+            G.flag('inkBroken', true);
+          } },
+          f: { ok: ['paint', 'cuff', 'sink', 'steps_sound'], run: async function (id) {
+            if (!G.flag('inkBroken')) {
+              if (id === 'steps_sound') await say('kuon', '階段の音？ 千景さんが下りてきかけたのかもしれないだろう。私には関係ない。');
+              else if (id === 'cuff') await say('kuon', 'この汚れはインクだと言ったはずだ。');
+              else await say('kuon', 'ペンキ？ 私の手を見たまえ。汚れてなどいないだろう。');
+              await think('（……まだ崩しきれない。先に、別の嘘をはがさないと）');
+              return false;
+            }
+            await say('ruka', 'その袖口のペンキが、何よりの証拠です。');
+          } },
+          h: { ok: ['vc', 'slip'], run: async function (id) {
+            if (id === 'slip') {
+              await say('ruka', '24時14分ごろ、控室で先生は「ラジオは切っていた」とおっしゃった。なのに、電話の言葉「灯がともる時」をご存じでした。私はまだ、何も話していなかったのに。');
+              if (!G.hasClue('vc')) return;
+            }
+            await say('ruka', '控室のごみ箱の底に、おもちゃのボイスチェンジャーが捨ててありました。');
+            await say('ruka', '24時12分。ハルちゃんは受付、古賀さんは卓、私はマイクの前、千景さんは灯室。……ひとりきりだったのは、控室の先生だけです。');
+          } }
+        }
+      });
+    });
+    await say('kuon', '……証拠は、それだけか。');
+    await say('kuon', '私が、千景さんを殺さなければならない理由が、どこにある。');
+    await talk('koga', '26時だ。エンディング、いくぞ。');
+    await say('ruka', '……古賀さん。マイク、上げて。');
+  }
+
+  // =================================================================== 7. ON AIR deduction
+  async function chOnair() {
+    G.setTime('26:00'); G.setOnAir(true); SND.play('onair'); G.flash();
+    G.setScene('booth', { onAir: true, time: '26:00', lampLit: true });
+    await G.caption('ON AIR推理', 'THE ENDING', 1800);
+    await onair('26時になりました。『ミッドナイト・コール』、今夜のエンディングは……いつもと少し違うお話をさせてください。');
+    await n('【ON AIR推理】\n生放送で事件の真相を語る、台本を組み立てよう。');
+    G.hintFn = function () { return { from: '港の猫', text: '袖口の黒い汚れがつく場所って、今夜はひとつしかないんですよね。それから、千景さんが最後まで握っていたものは……。' }; };
+    await G.phase(async function () {
+      await G.scriptBuilder('エンディング台本', [
+        { label: '予告電話をかけ、千景さんを殺した人物', kind: 'choice', options: ['古賀鉄郎', '久遠宗一郎', '鳴海不動産の誰か'], ok: [1] },
+        { label: '千景さんが殺された、本当の時間', kind: 'choice', options: ['24:00〜24:15', '24:15〜24:30', '24:30〜25:05'], ok: [1] },
+        { label: '24時30分ちょうどに灯をともしたもの', kind: 'clue', ok: ['timer'] },
+        { label: '犯人が螺旋階段を上った証拠', kind: 'clue', ok: ['cuff'] },
+        { label: '犯人が千景さんを殺した理由を示すもの', kind: 'clue', ok: ['yakochu', 'novel', 'memo'] }
+      ]);
+    });
+    G.setScene('fogscape', { lit: true });
+    await onair('24時12分。控室にひとりきりだった犯人は、携帯電話とおもちゃのボイスチェンジャーで、この番組に予告の電話をかけました。');
+    await onair('リクエストは『灯台のブルース』。……まだ誰にも言っていなかった、次の曲です。');
+    G.setScene('stairs', {});
+    await onair('24時16分。犯人は「お手洗いへ」と言って席を立ち、72段の螺旋階段を上りました。');
+    G.setScene('lamproom', { body: true, lit: false });
+    await onair('灯室で千景さんを殴り、壁の古いタイマーを24時30分に合わせて、階段を下りた。');
+    G.setScene('booth', { onAir: true, time: '26:02', lampLit: true });
+    await onair('24時30分。灯は時報とぴったり同時にともりました。私たちは千景さんが生きていると信じ、犯人はブースで、私の隣に座っていた。……完璧なアリバイのはずでした。');
+    await onair('でも、千景さんの灯は、一度だって時間どおりにともったことがないんです。');
+    await onair('そして今夜、螺旋階段の手すりは塗りたてだった。……先生。その袖口の黒は、インクじゃありません。');
+    G.setScene('cu_postcard', { blood: true });
+    await onair('動機は、千景さんの手の中にありました。1995年、「夜光虫」というリスナーが送ってくれた物語のハガキ。');
+    await onair('その一節は、先生の受賞作『潮の名前』の第三章と、一字一句同じでした。');
+    G.setScene('booth', { onAir: true, time: '26:04', lampLit: true });
+    await onair('当時、そのハガキを読んで審査をしていたのは──久遠宗一郎さん。あなたです。', { shake: true, flash: true });
+    await say('kuon', '…………。');
+    await say('kuon', '……あの子は、死んだんだ。1996年の秋、海でね。');
+    await say('kuon', '誰にも読まれずに消えていく物語だった。私が拾いあげなければ、あれは海の底だ。……私は、あれを生かしてやったんだよ。');
+    await say('ruka', '生かした？ あの子の名前を消して、自分の名前を書いて？');
+    await say('kuon', '千景さんは、今夜この電波で全部話すと言った。灯室に呼ばれて、ハガキを突きつけられて……気がついたら、文鎮を握っていた。');
+    await say('kuon', '「灯がともる時、灯台守は降りてこない」。……詩人だろう？ 私は最後まで、物書きでいたかったんだ。');
+    await say('ruka', '……先生。夜光虫さんの物語の、最後の一行。覚えてますか。');
+    await say('ruka', '「灯は、数える人がいるかぎり、消えない」');
+    await n('久遠は何も言わず、両手で顔を覆った。');
+    await onair('……霧ヶ浦灯台FM『ミッドナイト・コール』。お相手は、汐見ルカでした。');
+    await onair('この灯台の灯は、今夜も消えません。');
+    G.setOnAir(false); SND.play('onair');
+  }
+
+  // =================================================================== 8. EPILOGUE
+  async function chEnd() {
+    G.hintFn = null;
+    G.setTime('26:12'); G.setOnAir(false);
+    G.setScene('fogscape', { lit: true });
+    await n('26時12分。霧の向こうから、回転灯の光が近づいてくる。');
+    G.setScene('booth', { onAir: false, time: '26:14', lampLit: true });
+    G.person('saginuma');
+    await say('saginuma', '県警の鷺沼だ。……生放送で犯人を名指しした？ 正気か、あんた。');
+    await say('ruka', '電波に乗せた言葉は、もう消せませんから。');
+    await say('saginuma', '……面白い。また会いそうな気がするな、汐見ルカ。');
+    if (G.flag('sawCar')) {
+      await say('ruka', '表に停まっていた、鳴海不動産の車は？');
+      await say('saginuma', 'ああ、あれか。鳴海なら駅前の飲み屋で酔いつぶれてたよ。車は昼から置きっぱなしだそうだ。');
+    }
+    await n('久遠宗一郎は、その夜のうちに連れていかれた。');
+    G.setScene('lamproom', { body: false, lit: true, memoTaken: true });
+    await n('夜明け前。ルカはひとり、灯室に上った。');
+    await n('千景さんの机の引き出しに、封筒がひとつ残っていた。');
+    await n('表書きには、千景さんの字で、こうあった。');
+    G.fx.static = 0.6; SND.play('eerie2');
+    await n('{g|「夜光虫の死は、事故ではない」}', { shake: true });
+    G.fx.static = 0;
+    G.setScene('fogscape', { lit: true });
+    await G.caption('第1話　完', 'TO BE CONTINUED', 2600);
+    var m = G.st.mistakes, h = G.st.hintsUsed;
+    var rank = (m === 0 && h === 0) ? 'S　名DJ' : (m <= 2 ? 'A　敏腕DJ' : (m <= 5 ? 'B　新人DJ' : 'C　見習いDJ'));
+    await n(G.tf('【結果】\n推理のミス：{0}回\nハガキ（ヒント）：{1}枚\n手がかり：{2} / {3}\n\nランク：{4}', m, h, G.st.clues.length, Object.keys(G.CLUES).length, G.T(rank)));
+    await n('遊んでくれて、ありがとうございました。\n第2話「霧笛が三度鳴る夜」へつづく。');
+    G.clearSave();
+    var c = await G.choose(['タイトルへ戻る']);
+    location.reload();
+  }
+
+  G.registerEpisode({
+    id: 'ep1', title: '第1話　午前零時の予告電話', sub: '灯台FMの生放送中、予告どおりに灯台守が死んだ', startTime: '23:30',
+    chars: CHARS, people: PEOPLE, clues: CLUES,
+    chapters: [
+    { id: 'open', title: 'オープニング', fn: chOpen },
+    { id: 'kyokkan', title: '曲間タイム', fn: chKyokkan },
+    { id: 'light', title: '灯がともる時', fn: chLight },
+    { id: 'first', title: '推理', fn: chFirst },
+    { id: 'search', title: '調査', fn: chSearch },
+    { id: 'noise', title: 'ノイズを拾え', fn: chNoise },
+    { id: 'onair', title: 'ON AIR推理', fn: chOnair },
+    { id: 'end', title: 'エピローグ', fn: chEnd }
+  ]
+  });
+})();

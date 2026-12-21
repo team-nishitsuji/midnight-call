@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<!-- © 2026 Team Nishitsuji. All rights reserved. -->
+<meta name="copyright" content="© 2026 Team Nishitsuji. All rights reserved.">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#08080a">
+<title>ミッドナイト・コール ―霧ヶ浦灯台FM事件録―</title>
+<meta name="description" content="深夜ラジオのDJが灯台の事件を解く、ドット絵の推理ゲーム（日本語 / English）。A pixel-art mystery game: a late-night radio DJ solves the cases of a lighthouse station.">
+<meta property="og:title" content="ミッドナイト・コール ―霧ヶ浦灯台FM事件録― / Midnight Call">
+<meta property="og:description" content="深夜ラジオのDJが灯台の事件を解く、ドット絵の推理ゲーム。A pixel-art mystery game set in a lighthouse radio station.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="icons/icon-512.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="ミッドナイト・コール">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header id="hud">
+    <div id="hud-clock"><span id="onair-dot"></span><canvas id="hud-dial" width="32" height="32"></canvas><span id="clock-text">23:58</span></div>
+    <div id="hud-title">ミッドナイト・コール</div>
+    <div id="hud-signal" title="電波"><i></i><i></i><i></i><i></i><i></i></div>
+  </header>
+  <div id="songbar" class="hidden"><span id="song-name">♪</span><span id="song-left"></span></div>
+
+  <div id="stage">
+    <canvas id="screen" width="160" height="120"></canvas>
+    <div id="flash"></div>
+    <div id="caption" class="hidden"></div>
+  </div>
+
+  <section id="panel">
+    <div id="dialog">
+      <canvas id="face" width="32" height="32"></canvas>
+      <div id="dialog-body">
+        <div id="speaker"></div>
+        <div id="line"></div>
+        <div id="next">▼</div>
+      </div>
+    </div>
+    <div id="choices" class="hidden"></div>
+  </section>
+
+  <nav id="nav" class="hidden">
+    <button data-nav="move">移動</button>
+    <button data-nav="note">手帳</button>
+    <button data-nav="hint">ハガキ <b id="hint-count">3</b></button>
+    <button data-nav="deduce" id="nav-deduce" class="hidden">推理する</button>
+  </nav>
+  <button id="menu-btn" aria-label="メニュー">≡</button>
+</div>
+
+<div id="modal" class="hidden">
+  <div id="modal-box">
+    <div id="modal-head"><span id="modal-title"></span><button id="modal-close">とじる</button></div>
+    <div id="modal-tabs"></div>
+    <div id="modal-body"></div>
+    <div id="modal-foot"></div>
+  </div>
+</div>
+<div id="toast" class="hidden"></div>
+
+<script src="js/portraits.js"></script>
+<script src="js/art.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/i18n_en.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/ep1.js"></script>
+<script src="js/ep2.js"></script>
+<script src="js/ep3.js"></script>
+<script src="js/ep4.js"></script>
+<script src="js/ep5.js"></script>
+<script>G.boot();</script>
+</body>
+</html>
