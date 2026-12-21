@@ -193,7 +193,7 @@
 
   // ---------------------------------------------------------------- input
   var tapResolver = null;
-  function onAdvance(e) { if (tapResolver) { var r = tapResolver; r(e); } }
+  function onAdvance(e) { if (tapResolver) { var r = tapResolver; r(e); } else if (!$('choices').classList.contains('hidden')) revealChoices(); }
   $('dialog').addEventListener('click', onAdvance);
   // keyboard: in walking scenes ←/→ (or A/D) walk, Enter/Space/↑ examine what is nearby; elsewhere Enter/Space advance text
   function walkKeyDir(k) { return (k === 'ArrowLeft' || k === 'a' || k === 'A') ? -1 : (k === 'ArrowRight' || k === 'd' || k === 'D') ? 1 : 0; }
@@ -344,14 +344,27 @@
         b.addEventListener('click', function () { SND.init(); SND.play('page'); hideChoices(); resolve(i); });
         box.appendChild(b);
       });
-      box.scrollIntoView({ block: 'nearest' });
+      revealChoices();
     });
   };
+  // keep every choice on screen: after layout settles, scroll so the last button is visible
+  function revealChoices() {
+    var go = function () {
+      var box = $('choices'); if (!box || box.classList.contains('hidden')) return;
+      var last = box.lastElementChild; if (!last) return;
+      var r = last.getBoundingClientRect(), vh = window.innerHeight || document.documentElement.clientHeight;
+      if (r.bottom > vh - 4 || r.top < 0) last.scrollIntoView({ block: 'end', behavior: 'smooth' });
+    };
+    setTimeout(go, 30); setTimeout(go, 350);
+  }
+  G.revealChoices = revealChoices;
 
   // ---------------------------------------------------------------- clues / people
   G.hasClue = function (id) { return G.st.clues.indexOf(id) >= 0; };
   G.clue = function (id, updateText) {
     var had = G.hasClue(id);
+    // already in the notebook and nothing new: stay quiet (no sound, no toast, no NEW mark)
+    if (had && (!updateText || G.st.clueText[id] === updateText)) return;
     if (updateText) G.st.clueText[id] = updateText;
     if (!had) G.st.clues.push(id);
     G.st.newClues[id] = true;
@@ -572,7 +585,7 @@
         else go.onclick = function () { resolve({ go: true }); };
         box.appendChild(go);
         var nb = document.createElement('button'); nb.textContent = T('手帳を見る'); nb.className = 'done'; nb.style.textAlign = 'center';
-        nb.onclick = function () { resolve({ note: true }); }; box.appendChild(nb);
+        nb.onclick = function () { resolve({ note: true }); }; box.appendChild(nb); revealChoices();
       });
       hideChoices();
       if (res.note) { await G.notebook(); continue; }

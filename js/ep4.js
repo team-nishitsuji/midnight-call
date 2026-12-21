@@ -44,7 +44,7 @@
     for (;;) {
       var vis = topics();
       var opts = vis.map(function (x) { return { text: x.t, cls: heard[x.t] ? 'done' : '', tag: heard[x.t] ? '済' : '' }; });
-      opts.push({ text: 'もどる', cls: 'done' });
+      opts.push({ text: 'もどる', cls: vis.every(function (x) { return heard[x.t]; }) ? 'back attn' : 'back' });
       G.prompt(G.tf('{0}に、何を聞く？', G.T(G.CHARS[who].name)));
       var c = await G.choose(opts);
       if (c === vis.length) break;
