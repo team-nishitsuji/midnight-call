@@ -40,7 +40,7 @@ button { font-family: inherit; }
   background: rgba(8, 8, 10, .82); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: 15px; letter-spacing: .12em; line-height: 1.7; }
 #caption small { display: block; color: var(--dim); font-size: 11px; letter-spacing: .2em; }
 
-#panel { flex: 1; display: flex; flex-direction: column; min-height: 190px; padding: 10px 10px 0; }
+#panel { flex: 1 0 auto; display: flex; flex-direction: column; min-height: 190px; padding: 10px 10px 0; }
 #dialog { display: flex; gap: 10px; border: 1px solid var(--line); background: var(--panel); padding: 10px; min-height: 132px; position: relative; cursor: pointer; }
 #dialog.narr #face { display: none; }
 #face { width: 64px; height: 64px; image-rendering: pixelated; border: 1px solid var(--line); background: #1b1b20; flex: none; }
@@ -145,3 +145,9 @@ button { font-family: inherit; }
 #choices button.attn { border-color: var(--hi); animation: pulse 1.4s infinite; }
 @media (max-height: 760px) { #choices button { padding: 9px 12px; font-size: 14px; } #choices { gap: 5px; } #dialog { min-height: 112px; } }
 #modal { padding-bottom: env(safe-area-inset-bottom); }
+
+/* while a choice menu is open: hide the bottom action bar and shrink the text box to the question */
+#app.choosing #nav { display: none !important; }
+#dialog.compact { min-height: 0; padding: 8px 10px; }
+#dialog.compact #line { line-height: 1.5; }
+#app.choosing #choices { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }

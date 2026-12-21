@@ -301,7 +301,7 @@
   }
   G.say = function (who, text, opt) {
     opt = opt || {};
-    hideChoices();
+    hideChoices(); $('dialog').classList.remove('compact');
     setFace(who, opt);
     if (opt.sfx) SND.play(opt.sfx);
     if (opt.shake) G.shake();
@@ -327,13 +327,13 @@
     });
   };
   G.n = function (text, opt) { return G.say(null, text, opt); };
-  G.prompt = function (text) { setFace(null); $('line').innerHTML = html(parse(T(text)), 9999); $('next').classList.remove('show'); };
+  G.prompt = function (text) { $('dialog').classList.add('compact'); setFace(null); $('line').innerHTML = html(parse(T(text)), 9999); $('next').classList.remove('show'); };
 
   // ---------------------------------------------------------------- choices
-  function hideChoices() { $('choices').classList.add('hidden'); $('choices').innerHTML = ''; }
+  function hideChoices() { $('choices').classList.add('hidden'); $('choices').innerHTML = ''; app.classList.remove('choosing'); }
   G.hideChoices = hideChoices;
   G.choose = function (opts, q) {
-    var box = $('choices'); box.innerHTML = ''; box.classList.remove('hidden');
+    var box = $('choices'); box.innerHTML = ''; box.classList.remove('hidden'); app.classList.add('choosing');
     if (q) { var d = document.createElement('div'); d.className = 'q'; d.textContent = T(q); box.appendChild(d); }
     return new Promise(function (resolve) {
       opts.forEach(function (o, i) {
@@ -572,7 +572,7 @@
     var vals = slots.map(function () { return null; }), wrongIdx = -1;
     for (;;) {
       G.prompt(tf('【{0}】\n空欄をすべて埋めて、放送しよう。', T(title)));
-      var box = $('choices'); box.innerHTML = ''; box.classList.remove('hidden');
+      var box = $('choices'); box.innerHTML = ''; box.classList.remove('hidden'); app.classList.add('choosing');
       var res = await new Promise(function (resolve) {
         slots.forEach(function (s, i) {
           var b = document.createElement('button'); b.className = 'slot' + (vals[i] === null ? ' empty' : '') + (i === wrongIdx ? ' wrong' : '');
