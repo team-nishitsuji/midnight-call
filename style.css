@@ -105,7 +105,7 @@ button { font-family: inherit; }
 
 /* title screen */
 #app.title #panel, #app.title #nav, #app.title #hud, #app.title #menu-btn { display: none !important; }
-#titlemenu { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 24px 40px; display: flex; flex-direction: column; gap: 10px; }
+#titlemenu { position: relative; padding: 16px 24px 32px; display: flex; flex-direction: column; gap: 10px; }
 #titlemenu .sub { text-align: center; color: var(--dim); font-size: 13px; letter-spacing: .3em; margin-bottom: 10px; }
 #titlemenu .ep { text-align: center; color: var(--ink); font-size: 15px; letter-spacing: .15em; margin-bottom: 14px; }
 #titlemenu button small { display: block; font-size: 11px; color: var(--dim); letter-spacing: .1em; margin-top: 4px; }
@@ -128,8 +128,14 @@ button { font-family: inherit; }
 #titlemenu .copyright { margin-top: 10px; font-size: 11px; opacity: .6; text-align: center; letter-spacing: .02em; }
 .card.about p { font-size: 12px; opacity: .8; }
 
-#langpick { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 24px 48px; display: flex; flex-direction: column; gap: 14px; z-index: 5; }
+#langpick { position: relative; padding: 24px 24px 40px; display: flex; flex-direction: column; gap: 14px; z-index: 5; }
 #langpick .q { text-align: center; color: var(--ink); font-size: 14px; line-height: 1.8; letter-spacing: .12em; margin-bottom: 6px; }
 #langpick button { background: rgba(8, 8, 10, .75); color: var(--ink); border: 1px solid var(--mute); padding: 18px; font-size: 20px; letter-spacing: .2em; cursor: pointer; }
 #langpick button.guess { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink) inset; }
 #langpick .note { text-align: center; color: var(--dim); font-size: 11px; line-height: 1.6; }
+
+#titlemenu button.locked { opacity: .38; cursor: default; border-style: dashed; }
+#titlemenu button.locked small { color: var(--dim); }
+
+/* title: menu flows below the picture so it never covers the logo */
+#titlemenu .langsw { margin-bottom: 4px; }

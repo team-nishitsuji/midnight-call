@@ -35,6 +35,10 @@
     return { chapter: null, clues: [], newClues: {}, clueText: {}, people: {}, flags: {}, signal: 5, hints: 3, mistakes: 0, hintsUsed: 0, time: '23:58', onAir: false };
   };
   G.save = function () { try { localStorage.setItem(saveKey(G.ep), JSON.stringify(G.st)); } catch (e) { } };
+  var CLEAR_KEY = 'midnightcall.cleared.v1';
+  G.clearedList = function () { try { var a = JSON.parse(localStorage.getItem(CLEAR_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+  G.isCleared = function (ep) { if (G.clearedList().indexOf(ep) >= 0) return true; var s = G.load(ep); return !!(s && s.chapter === 'end'); };
+  G.markCleared = function (ep) { var a = G.clearedList(); if (a.indexOf(ep) < 0) { a.push(ep); try { localStorage.setItem(CLEAR_KEY, JSON.stringify(a)); } catch (e) { } } };
   G.load = function (ep) { try { var s = localStorage.getItem(saveKey(ep)); return s ? JSON.parse(s) : null; } catch (e) { return null; } };
   G.clearSave = function (ep) { try { localStorage.removeItem(saveKey(ep || G.ep)); } catch (e) { } };
   G.flag = function (k, v) { if (v === undefined) return !!G.st.flags[k]; G.st.flags[k] = v; };
@@ -735,9 +739,14 @@
     var lg = document.createElement('div'); lg.className = 'langsw';
     [['ja', '日本語'], ['en', 'English']].forEach(function (L) { var b = document.createElement('button'); b.textContent = L[1]; b.className = G.lang === L[0] ? 'on' : ''; b.onclick = function (e) { e.stopPropagation(); if (G.lang === L[0]) return; G.setLang(L[0]); m.remove(); G.boot(true); }; lg.appendChild(b); });
     m.appendChild(lg);
-    G.EPISODES.forEach(function (ep) {
+    G.EPISODES.forEach(function (ep, i) {
       var saved = G.load(ep.id);
-      var b = document.createElement('button'); b.innerHTML = esc(T(ep.title)) + '<small>' + esc(T(ep.sub)) + (saved && saved.chapter ? T('　（つづきから）') : '') + '</small>';
+      var b = document.createElement('button');
+      if (i > 0 && !G.isCleared(G.EPISODES[i - 1].id) && !saved && !G.isCleared(ep.id)) {
+        b.className = 'locked'; b.disabled = true; b.setAttribute('aria-disabled', 'true');
+        b.innerHTML = esc(T(ep.title)) + '<small>' + esc(tf('第{0}話をクリアすると遊べます', i)) + '</small>';
+        m.appendChild(b); return;
+      } b.innerHTML = esc(T(ep.title)) + '<small>' + esc(T(ep.sub)) + (saved && saved.chapter ? T('　（つづきから）') : '') + '</small>';
       b.onclick = async function () {
         var st = saved && saved.chapter ? saved : null;
         if (st) {
@@ -775,6 +784,7 @@
     for (var i = idx; i < G.chapters.length; i++) {
       var C = G.chapters[i];
       G.st.chapter = C.id; G.save();
+      if (C.id === 'end') G.markCleared(G.ep);
       G.setTitle(C.title || 'ミッドナイト・コール');
       await C.fn();
     }
