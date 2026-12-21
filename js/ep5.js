@@ -11,7 +11,7 @@
   var PEOPLE = {
     ruka: { name: '汐見ルカ（27）', role: 'DJ', face: 'ruka', desc: '1996年、新聞社の校閲記者だった。ある記事の時刻が、ずっと胸に引っかかっている。' },
     mio: { name: '浜野澪（享年17）', role: 'ペンネーム「夜光虫」', face: 'mio', desc: '1996年10月12日の夜、海で亡くなった。灯台FMに物語のハガキを送り続けていた。' },
-    narumi: { name: '鳴海（41）', role: '鳴海不動産の社長', face: 'narumi', desc: '灯台を買い取って、駐車場にしたいと言っている。' },
+    narumi: { name: '鳴海（41）', role: '鳴海不動産の社長', face: 'narumi', desc: '灯台と岬の土地を、まとめて買い取りたいと言っている。' },
     mamiya: { name: '間宮先生（68）', role: '今夜のゲスト', face: 'mamiya', desc: '澪の中学の担任。今夜、澪の物語を朗読する。' },
     koga: { name: '古賀鉄郎（63）', role: '技術', face: 'koga', desc: '元・船舶通信士。家で漁業無線を聴くのが、昔からの癖。' },
     haru: { name: '真壁ハル（20）', role: '電話受付', face: 'haru', desc: '玄関の横の受付にいる。' },
@@ -30,7 +30,7 @@
     e5_prints: { name: '床の靴跡', cat: '物', desc: '資料室の床に、底の平らな革靴の跡。赤土がついている。赤土の道は、港から灯台へ上る坂だけ。', tl: false },
     e5_haru: { name: 'ハルの証言', cat: '証言', desc: '24:18から24:35まで受付にいた。資料室へは、手洗いの前の廊下から行ける。受付の前は通らない。', tl: false },
     e5_mamiya: { name: '間宮先生の話', cat: '証言', desc: '24時すぎからずっと控室で朗読の練習。24:20と24:30に、ハルがお茶を運んできた。', tl: false },
-    e5_postcard: { name: '澪の最後のハガキ', cat: '物', desc: '千景さんの封筒の中にあった。「10月12日。今夜、鳴海さんという人の船旅に、こっそり乗せてもらう。夜光虫を見に」。消印は1996年10月12日。', tl: false },
+    e5_postcard: { name: '澪の最後のハガキ', cat: '物', desc: '千景さんの封筒の底に隠してあった。「10月12日。今夜、鳴海さんという人が借りた船に、こっそり乗りこむ。夜光虫を見に」。消印は1996年10月12日。', tl: false },
     e5_clipping: { name: '1996年の記事', cat: '記録', desc: '1996年10月13日の新聞。「22時40分、救難通報」。ルカが校閲した最初の原稿では、時刻は22時10分だった。', tl: [['22:10', '（1996年）ルカが見た最初の原稿の時刻'], ['22:40', '（1996年）記事に載った救難通報']] },
     e5_radiolog: { name: '古賀の手帳', cat: '記録', desc: '1996年10月12日の漁業無線のメモ。22:10「落ちた」。22:15〜22:35「荷を下ろせ」「急げ」。22:40 救難通報。', tl: [['22:10', '（1996年）無線「落ちた」'], ['22:15', '（1996年）無線「荷を下ろせ」「急げ」（22:35まで）'], ['22:40', '（1996年）救難通報']] },
     e5_drum: { name: '岬の沖のドラム缶', cat: '証言', desc: '漁師のあいだでは、岬の沖の網に、ときどきさびたドラム缶がかかる。中身は廃油だった（ヤスさんの話）。', tl: false }
@@ -78,7 +78,7 @@
         } },
         { id: 'door', x: 438, face: 1, exit: true, r: [436, 72, 20, 28], mark: [446, 80], run: async function () {
           G.patchScene({ bellRing: true }); SND.play('bell');
-          await n('灯台の扉を開ける。頭の上で、真鍮の鈴が鳴った。');
+          await n('坂の赤土が、靴にねばりつく。マットで落としてから、灯台の扉を開ける。頭の上で、真鍮の鈴が鳴った。');
         } }
       ]
     });
@@ -86,6 +86,7 @@
     G.setScene('phone', { lineLit: -1 });
     G.person('narumi'); G.person('haru');
     await say('narumi', '汐見さん。お待ちしていました。');
+    await n('きっちりとなでつけた髪から、整髪料の甘いにおいがした。');
     await say('narumi', '単刀直入に言いましょう。この灯台を売っていただきたい。局長が亡くなった今、続けるのは無理でしょう。');
     await say('narumi', '古い記録やテープも、まとめて引き取りますよ。処分にもお金がかかりますからね。');
     G.clue('e5_offer');
@@ -93,10 +94,11 @@
     await say('narumi', '……そうですか。では、今夜の放送を聴いてから帰りますよ。24時には失礼します。');
     G.setScene('subcon', { tapeRolling: false, rukaInBooth: false, onAir: false });
     G.person('koga');
-    await say('koga', 'ルカ。放送のあとで、見せたいものがある。');
+    await say('koga', 'ルカ。放送のあとで、聴かせたいものがある。');
     await say('koga', '1996年10月12日の夜、俺は家で漁業無線を聴いてて、録ってたんだ。第三海神丸の無線をな。');
     await say('koga', 'テープは資料室にある。曲の間に取ってくる。……局長には、去年聴かせた。');
     G.clue('e5_kogaplan');
+    await n('半開きの扉の向こう、受付のほうで、誰かの靴音が止まった気がした。');
   }
 
   // =================================================================== 2. ON AIR
@@ -166,14 +168,14 @@
     G.setTime('25:00');
     G.setScene('phone', { lineLit: -1 });
     await G.caption('推理', 'DEDUCTION', 1500);
-    await n('【推理パート】\n間違えると【電波】が1本減る。5本すべて失うと「放送事故」。推理は、はじめからやり直しだ。');
+    await n('【推理パート】\n間違えると【電波】が1本減る。');
     G.hintFn = function () { return { from: '霧の中の灯台', text: '鈴が鳴ったからといって、誰かが外に出たとは限りませんよね。' }; };
     await G.phase(async function () {
       await G.askChoice('鳴海は、24時に灯台を出たのか？', ['出た', '出ていない'], 1, '……鈴の音だけで、決めていいのだろうか。');
-      await G.presentAsk('24時の鈴が「帰った証拠」にならない、と言える根拠は？', ['e5_bell'], 'それでは、鈴の音を疑う理由にならない。');
+      await G.presentAsk('24時の鈴が「帰った証拠」にならない、と言える根拠は？', ['e5_bell'], 'それでは、鈴の音を疑う理由にならない。……鷺沼さんが来たとき、鈴はどうだった？');
       await say('ruka', '鈴にはハンカチが詰めてあった。24時に扉を開け閉めして鈴を鳴らしてから、音を止めた。あとで静かに出ていくために。');
       await G.askChoice('では、24時半ごろ、鳴海はどこにいた？', ['港の道の車の中', '灯台の中', '港の事務所'], 1, '……港の道の車を、思い出そう。');
-      await G.presentAsk('そう言える根拠は？（鳴海の車について）', ['e5_car'], 'それでは、鳴海の居場所はわからない。');
+      await G.presentAsk('そう言える根拠は？（鳴海の車について）', ['e5_car'], 'それでは、鳴海の居場所はわからない。……ヤスさんは、何を見た？');
       await say('ruka', '24時半、車は空っぽだった。24時45分、ハルちゃんが資料室にいる間に、鳴らない鈴の扉から出て、車で走り去った。', { flash: true });
     });
     await say('saginuma', '……鳴海を連れてくる。港の事務所にいるはずだ。');
@@ -189,7 +191,7 @@
     e5_radiolog: { from: '無線好き', text: '古賀さんって、大事なことは手帳に書く人ですよね。' },
     e5_haru: { from: '灯台下暗し', text: '受付からは、どこが見えて、どこが見えないんでしょう。' },
     e5_mamiya: { from: '元・生徒', text: '間宮先生、ずっと控室で練習してたんですよね？' },
-    e5_postcard: { from: '霧の中の灯台', text: '千景さんの封筒、中身はちゃんと見ましたか？' },
+    e5_postcard: { from: '霧の中の灯台', text: '千景さんは、大事なものほど上手に隠す人でした。封筒の底まで、見ましたか？' },
     e5_clipping: { from: '新聞配達', text: 'ルカさんって、昔は新聞社にいたんですよね。' }
   };
   function missing() { return KEYS.filter(function (k) { return !G.hasClue(k); }); }
@@ -228,7 +230,7 @@
   async function chSearch() {
     G.setTime('25:05'); G.setOnAir(true);
     await G.caption('調査', 'INVESTIGATION', 1400);
-    await n('【調査】\n「移動」で場所を選び、光っている所を調べよう。\n手がかりが揃ったら「推理する」。');
+    if (!G.resumed()) await n('【調査】\n「移動」で場所を選び、光っている所を調べよう。\n手がかりが揃ったら「推理する」。');
     G.hintFn = function () { var m = missing(); return m.length ? HINTS[m[0]] : { from: '霧の中の灯台', text: '材料は揃ったみたいですね。ルカさん、推理を始めましょう！' }; };
     var locs = {
       archive: { name: '資料室', scene: 'archive', desc: '古賀さんが倒れていた。', state: function () { return { gap: true, reelGone: true, prints: true }; }, spots: function () {
@@ -274,10 +276,11 @@
       booth: { name: '放送ブース', scene: 'booth', desc: 'ルカの持ち場。テープの音楽が流れている。', state: function () { return { onAir: true, time: G.st.time, lampLit: true }; }, spots: function () {
         return [
           { id: 'envelope', r: [8, 88, 36, 28], mark: [24, 100], run: async function () {
-            await n('千景さんの封筒。表には「夜光虫の死は、事故ではない」。');
-            await n('中に、もう一枚。……澪さんの、最後のハガキだった。');
+            await n('千景さんの封筒。表には「夜光虫の死は、事故ではない」。中の記事の写しは、この六週間で何度も読んだ。');
+            await n('……底の折り返しに、指先が引っかかる。二重になっている。糊をはがすと、古いハガキが一枚すべり出た。');
+            await n('澪さんの、最後のハガキだった。');
             G.setScene('cu_postcard', { blood: false });
-            await n('「10月12日。今夜、鳴海さんという人の船旅に、こっそり乗せてもらう。夜光虫を見に」');
+            await n('「10月12日。今夜、鳴海さんという人が借りた船に、こっそり乗りこむ。夜光虫を見に」');
             await n('消印は、1996年10月12日。……澪さんが亡くなった、その日だ。');
             G.clue('e5_postcard');
             G.setScene('booth', locs.booth.state());
@@ -338,19 +341,25 @@
         need: ['a', 'b', 'c'],
         wrong: function (k) { if (k === 'd') return '……それは本当だろう。ほかを当たろう。'; return 'その手がかりでは、この証言は崩れない。'; },
         pairs: {
-          a: { ok: ['e5_bell'], run: async function () {
-            await say('ruka', '24時の鈴のあと、鈴にはハンカチが詰められました。「N」の刺繍入りの。');
+          a: { ok: ['e5_bell', 'e5_car'], soft: { e5_prints: 'その足跡は、放送の前にうかがったときのものでしょう。' }, run: async function (id) {
+            if (id === 'e5_car') {
+              await say('ruka', '24時に帰ったなら、なぜ24時半に、あなたの車は空っぽだったんですか。');
+              await say('narumi', '……岬を散歩していたんですよ。鈴の音が、帰った証拠でしょう。');
+            }
+            await say('ruka', '24時の鈴のあと、鈴にはハンカチが詰められました。「N」の刺繍入りの。……鳴らしてみせて、それから音を消した。');
             await say('narumi', '……私のものだという証拠でも？');
           } },
-          b: { ok: ['e5_car'], run: async function () {
+          b: { ok: ['e5_car'], soft: { e5_bell: 'ハンカチがどうあれ、私は車で帰ったんです。' }, run: async function () {
             await say('ruka', '24時半、港の道のあなたの車は空っぽでした。走り去ったのは24時45分です。');
           } },
-          c: { ok: ['e5_prints', 'e5_smell'], run: async function () {
+          c: { ok: ['e5_prints', 'e5_smell'], soft: { e5_offer: '古い記録を引き取ると言っただけです。部屋の場所なんて知りませんよ。', e5_koga: 'お気の毒ですが、それが私と何の関係が？' }, run: async function () {
             await say('ruka', '資料室の床に、赤土のついた革靴の跡。古賀さんは殴られる直前、整髪料のにおいをかいでいます。');
             await say('ruka', '今夜、坂の赤土を踏んで外から来た人で、整髪料をつけているのは──あなただけです。', { shake: true });
           } }
         }
       });
+    });
+    await G.phase(async function () {
       await say('narumi', '……テープ一本で、大げさな。そもそも1996年なんて、私には関係のない話です。');
       await G.testimony({
         who: 'narumi', title: '鳴海の証言　その2',
@@ -362,19 +371,19 @@
         wrong: function () { return 'その手がかりでは、この証言は崩れない。'; },
         pairs: {
           e: { ok: ['e5_postcard'], run: async function () {
-            await say('ruka', '澪さんの最後のハガキです。「今夜、鳴海さんという人の船旅に、こっそり乗せてもらう」。消印は、亡くなった日。');
+            await say('ruka', '澪さんの最後のハガキです。「今夜、鳴海さんという人が借りた船に、こっそり乗りこむ」。消印は、亡くなった日。');
             await say('narumi', '…………。');
           } },
-          f: { ok: ['e5_radiolog', 'e5_clipping'], run: async function () {
+          f: { ok: ['e5_radiolog', 'e5_clipping'], soft: { e5_drum: 'ドラム缶？ 誰が捨てたかなんて、わからないでしょう。', e5_postcard: '乗っていたからといって、突き落としたことにはならない。' }, run: async function () {
             await say('ruka', '無線では、22時10分に「落ちた」。でも救難通報は22時40分。30分も、誰も助けを呼ばなかった。');
-            await G.presentAsk('その30分、船の上で何をしていたのか。それを示すものは？', ['e5_drum', 'e5_radiolog'], 'それでは、30分の理由はわからない。');
+            await G.presentAsk('その30分、船の上で何をしていたのか。それを示すものは？', ['e5_drum', 'e5_radiolog'], 'それでは、30分の理由はわからない。……あの夜の無線に、何が残っていた？');
             await say('ruka', '「荷を下ろせ」「急げ」。岬の沖には、今も廃油のドラム缶が網にかかります。');
             await say('ruka', 'あなたは、助けを呼ぶ前に、積み荷を海に捨てていた。……澪さんは、それを見てしまったんです。', { shake: true, flash: true });
           } }
         }
       });
     });
-    await say('saginuma', '……汐見ルカ。続きは、あんたの番組か。');
+    await say('saginuma', '……汐見ルカ。続きは、あんたの番組で言え。おれも聴く。');
     await say('ruka', 'はい。……これが、千景さんの言っていた「大事な話」です。');
   }
 
@@ -391,7 +400,7 @@
       await G.scriptBuilder('最後の台本', [
         { label: '古賀さんを襲った人', kind: 'choice', options: ['間宮先生', '鳴海', '真壁ハル'], ok: [1] },
         { label: '1996年10月12日、澪さんが海に落ちた時刻', kind: 'choice', options: ['22時10分', '22時40分', '翌朝'], ok: [0] },
-        { label: '犯人が24時に帰っていなかった証拠', kind: 'clue', ok: ['e5_bell', 'e5_car'] },
+        { label: '犯人が24時に帰っていなかった証拠', kind: 'clue', ok: ['e5_bell', 'e5_car', 'e5_prints', 'e5_smell'] },
         { label: '犯人が1996年の船に乗っていた証拠', kind: 'clue', ok: ['e5_postcard'] },
         { label: '30分のあいだ救助を呼ばなかった理由を示すもの', kind: 'clue', ok: ['e5_radiolog', 'e5_drum'] }
       ]);
@@ -405,6 +414,7 @@
     G.setScene('cu_clipping', { first: true });
     await onair('その記事を校閲していたのは、当時の私です。最初の原稿の「22時10分」が直されたとき、私は何も言いませんでした。', { shake: true });
     G.setScene('booth', { onAir: true, time: '26:00', lampLit: true });
+    await onair('今夜の放送の前、古賀さんは私に、あの夜の無線のテープがあると話してくれました。……扉の外で、それを聞いていた人がいます。');
     await onair('千景さんは、それを全部調べて、この電波で話すつもりでした。……鳴海さん。今夜、古賀さんを襲ってテープを奪ったのは、あなたです。', { flash: true });
     G.setOnAir(false);
     G.setScene('phone', { lineLit: -1 });
@@ -415,33 +425,33 @@
     await onair('最後に、間宮先生に、澪さんの物語の最後の一行を読んでいただきます。');
     await say('mamiya', '「灯は、数える人がいるかぎり、消えない」', { label: '間宮先生（ON AIR）' });
     G.song('潮騒のワルツ', 194);
+    G.setScene('sea1996', { drums: false, figure: false, cabinLit: false });
     await n('ワルツが、霧の海へ流れていく。');
+    await n('岬の下の波が、ひとつ、またひとつ、青白く光った。まるで、海が星を数えているみたいに。');
     G.songOff();
   }
 
   // =================================================================== 8. EPILOGUE
   async function chEnd() {
     G.hintFn = null;
-    G.setTime('29:40'); G.setOnAir(false);
-    G.setScene('lamproom', { body: false, lit: true, memoTaken: true });
-    await n('夜明け前。ルカは、灯室に上った。');
+    G.setTime('24:25'); G.setOnAir(false);
+    G.setScene('lamproom', { body: false, lit: false, memoTaken: true });
+    await G.caption('2000年2月5日（土）　24:25', 'ONE WEEK LATER', 2200);
+    await n('一週間後の土曜の夜。曲の合間に、ルカは灯室に上った。');
     await say('koga', '……頭に包帯を巻いた技術屋なんて、締まらねえな。', { label: '古賀鉄郎（階段の下から）' });
-    await say('haru', 'ルカさん、来週の土曜も、放送ありますよね？', { label: '真壁ハル（階段の下から）' });
+    await say('haru', 'ルカさん、来週も、再来週も、放送ありますよね？', { label: '真壁ハル（階段の下から）' });
     await say('ruka', 'もちろん。……毎週土曜の夜、この灯台はともるよ。');
+    await say('saginuma', 'テープは、鳴海の車のトランクから出てきた。無傷だ。……あの夜の30分は、ちゃんと残る。', { label: '鷺沼（階段の下から）' });
     await say('saginuma', '汐見ルカ。……三年前の記事の件、あんたの責任じゃない。', { label: '鷺沼（階段の下から）' });
     await say('ruka', 'ありがとうございます。でも、これからは、時刻ひとつ見逃しません。');
     await n('ルカは、千景さんのいつもの場所で、記念灯のスイッチに指をかけた。');
     await think('（千景さん。……今夜も、少しだけ遅れて、ともします）');
+    G.setTime('24:32'); G.patchScene({ lit: true }); G.flash(); SND.play('onair');
+    await n('24時32分。灯台に、灯がともる。');
     G.setScene('fogscape', { lit: true });
     await n('霧の向こうで、灯台の光が回っている。');
     await G.caption('ミッドナイト・コール　シーズン1　完', 'THE END', 3000);
-    var m = G.st.mistakes, h = G.st.hintsUsed;
-    var rank = (m === 0 && h === 0) ? 'S　名DJ' : (m <= 2 ? 'A　敏腕DJ' : (m <= 5 ? 'B　新人DJ' : 'C　見習いDJ'));
-    await n(G.tf('【結果】\n推理のミス：{0}回\nハガキ（ヒント）：{1}枚\n手がかり：{2} / {3}\n\nランク：{4}', m, h, G.st.clues.length, Object.keys(G.CLUES).length, G.T(rank)));
-    await n('最後まで遊んでくれて、ありがとうございました。');
-    G.clearSave();
-    await G.choose(['タイトルへ戻る']);
-    location.reload();
+    await G.result('最後まで遊んでくれて、ありがとうございました。');
   }
 
   G.registerEpisode({

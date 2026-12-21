@@ -3,7 +3,7 @@
   'use strict';
   var ctx = null, master = null, amb = null, music = null, on = true;
   function init() {
-    if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+    if (ctx) { if (ctx.state !== 'running') { try { var pr = ctx.resume(); if (pr && pr.catch) pr.catch(function () { }); } catch (e) { } } return; }   // iOS also uses 'interrupted'
     var AC = root.AudioContext || root.webkitAudioContext; if (!AC) return;
     ctx = new AC(); master = ctx.createGain(); master.gain.value = on ? 0.8 : 0; master.connect(ctx.destination);
   }
@@ -58,6 +58,11 @@
     heart: function () { tone(70, 0.18, 'sine', 0.4, 0, 40); tone(65, 0.2, 'sine', 0.3, 0.22, 38); },
     jiho: function () { tone(440, 0.12, 'sine', 0.12); tone(440, 0.12, 'sine', 0.12, 1); tone(440, 0.12, 'sine', 0.12, 2); tone(880, 1.4, 'sine', 0.12, 3); },
     horn: function () { tone(98, 1.6, 'sawtooth', 0.05); tone(97, 1.6, 'triangle', 0.08); },
+    // the cracked foghorn of the cold-storage warehouse: one short, rasping blast
+    crackhorn: function () { tone(104, 0.42, 'sawtooth', 0.09, 0, 92); tone(147, 0.42, 'square', 0.03, 0, 131); burst(0.4, 0.06, 'bandpass', 900); },
+    crash: function () { burst(0.5, 0.14, 'bandpass', 2600); tone(190, 0.4, 'sawtooth', 0.06, 0, 60); burst(0.25, 0.08, 'highpass', 4200, 0.09); },
+    shutter: function () { for (var i = 0; i < 9; i++) burst(0.07, 0.05, 'bandpass', 1100 + (i % 2) * 300, i * 0.09); },
+    knock: function () { tone(210, 0.09, 'triangle', 0.16, 0, 120); tone(210, 0.09, 'triangle', 0.16, 0.24, 120); },
     advance: function () { tone(1500, 0.035, 'triangle', 0.05, 0, 900); burst(0.03, 0.035, 'highpass', 3500); },
     skip: function () { tone(1100, 0.02, 'triangle', 0.025); },
     foot: function () { burst(0.05, 0.05, 'lowpass', 700); },
@@ -68,6 +73,11 @@
     page: function () { burst(0.12, 0.05, 'highpass', 4000); },
     scream: function () { tone(900, 0.7, 'sawtooth', 0.04, 0, 1300); burst(0.5, 0.05, 'bandpass', 2000); }
   };
+  // stop every sound while the page is in the background, and bring it back afterwards
+  if (root.document) root.document.addEventListener('visibilitychange', function () {
+    if (!ctx) return;
+    try { var pr = root.document.hidden ? ctx.suspend() : ctx.resume(); if (pr && pr.catch) pr.catch(function () { }); } catch (e) { }
+  });
   function play(name) { if (!ctx || !on) return; try { SFX[name] && SFX[name](); } catch (e) { } }
 
   // waves: slowly breathing brown noise. 'out' = loud surf (outdoors), 'in' = faint through the walls
@@ -94,10 +104,11 @@
   }
 
   // a muffled 12-bar blues heard through the booth monitors
-  function song(start) {
+  function song(start, kind) {
     if (!ctx) return;
     if (!start) { if (music) { clearInterval(music.iv); music.g.gain.setTargetAtTime(0, ctx.currentTime, 0.3); music = null; } return; }
-    if (music) return;
+    kind = kind || 'blues';
+    if (music) { if (music.kind === kind) return; song(false); }
     var g = ctx.createGain(), f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1400;
     g.gain.value = 0.5; f.connect(g); g.connect(master);
     var root12 = [0, 0, 0, 0, 5, 5, 0, 0, 7, 5, 0, 7], base = 110 * Math.pow(2, -2 / 12); // A-flat-ish
@@ -120,8 +131,24 @@
       if (Math.random() > 0.45) { var ph = [3, 5, 7, 10, 12, 10, 7]; for (var k = 0; k < 3; k++) n(r + 12 + ph[Math.floor(Math.random() * ph.length)], beat * 1.3, 'square', 0.016, k * beat * 2 + 0.05); }
       step += 8;
     }
-    bar(); var iv = setInterval(bar, beat * 8 * 1000);
-    music = { g: g, iv: iv };
+    // a slow waltz in A minor, like an old record: bass on one, soft chords on two and three, a music-box tune on top
+    var WB = 0.44, wbar = 0;
+    var WCH = [[0, [12, 15, 19]], [0, [12, 15, 19]], [5, [12, 17, 20]], [5, [12, 17, 20]], [7, [11, 14, 19]], [7, [11, 14, 17]], [0, [12, 15, 19]], [0, [12, 15, 19]],
+      [8, [12, 15, 20]], [8, [12, 15, 20]], [3, [10, 15, 19]], [3, [10, 15, 19]], [5, [12, 17, 20]], [7, [11, 14, 17]], [0, [12, 15, 19]], [0, [12, 15, 19]]];
+    var WMEL = [[24, 0, 27], [31, null, 27], [29, 0, 32], [29, null, null], [26, 0, 29], [31, null, 29], [27, 0, null], [24, null, null],
+      [32, 0, 31], [27, null, 24], [27, 0, 31], [34, null, 31], [32, 0, 29], [31, 29, 26], [24, 0, null], [null, null, null]];
+    function wn(semi, dur, type, vol, when) { n(semi + 1, dur, type, vol, when); }
+    function waltzBar() {
+      var i = wbar % 16; wbar++;
+      if (!on) return;
+      var c = WCH[i], m = WMEL[i];
+      wn(c[0] - 12, WB * 1.6, 'triangle', 0.1, 0);
+      [1, 2].forEach(function (k) { c[1].forEach(function (x) { wn(x, WB * 0.8, 'triangle', 0.022, k * WB); }); });
+      m.forEach(function (x, k) { if (x) wn(x, WB * (m[k + 1] === 0 ? 2.2 : 1.4), 'sine', 0.05, k * WB); });
+    }
+    var iv, tick = kind === 'waltz' ? waltzBar : bar;
+    tick(); iv = setInterval(tick, (kind === 'waltz' ? WB * 3 : beat * 8) * 1000);
+    music = { g: g, iv: iv, kind: kind };
   }
   function setOn(v) { on = v; if (master) master.gain.setTargetAtTime(v ? 0.8 : 0, ctx.currentTime, 0.05); }
   root.SND = { init: init, play: play, ambient: ambient, waves: waves, song: song, setOn: setOn, isOn: function () { return on; } };

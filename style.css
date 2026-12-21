@@ -5,11 +5,11 @@
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: var(--font); overscroll-behavior: none; }
-body { display: flex; justify-content: center; -webkit-user-select: none; user-select: none; }
+body { display: flex; justify-content: center; align-items: flex-start; -webkit-user-select: none; user-select: none; }
 button { font-family: inherit; }
 .hidden { display: none !important; }
 
-#app { width: 100%; max-width: 480px; min-height: 100%; display: flex; flex-direction: column; position: relative;
+#app { width: 100%; max-width: 480px; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; position: relative;
   padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
 
 #hud { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px 6px; font-size: 13px; letter-spacing: .08em; color: var(--dim); }
@@ -28,8 +28,8 @@ button { font-family: inherit; }
 #songbar { display: flex; justify-content: space-between; margin: 0 12px 6px; padding: 4px 8px; border: 1px solid var(--line); font-size: 12px; color: var(--ink); }
 #song-left { color: var(--dim); }
 
-#stage { position: relative; width: 100%; aspect-ratio: 4 / 3; background: #000; overflow: hidden; }
-#screen { width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; display: block; touch-action: manipulation; }
+#stage { position: relative; flex: none; width: 100%; aspect-ratio: 4 / 3; background: #000; overflow: hidden; }
+#screen { width: 100%; height: 100%; object-fit: contain; image-rendering: crisp-edges; image-rendering: pixelated; display: block; touch-action: manipulation; }
 #stage.shake { animation: shake .45s; }
 @keyframes shake { 20% { transform: translate(-4px, 2px); } 40% { transform: translate(4px, -2px); } 60% { transform: translate(-3px, -1px); } 80% { transform: translate(2px, 1px); } }
 #flash { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: #fff; }
@@ -47,7 +47,8 @@ button { font-family: inherit; }
 #face.phone { filter: contrast(.8) brightness(.8); border-style: dashed; }
 #dialog-body { flex: 1; min-width: 0; }
 #speaker { font-size: 12px; color: var(--dim); letter-spacing: .1em; min-height: 16px; margin-bottom: 4px; }
-#line { font-size: 16px; line-height: 1.75; white-space: pre-wrap; word-break: break-all; }
+#line { font-size: 16px; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; line-break: strict; }
+#line .untyped { visibility: hidden; }
 #line em { font-style: normal; color: var(--hi); border-bottom: 1px solid var(--dim); }
 #line .p { color: #b77cf0; }
 #line .glitch { display: inline-block; animation: glitch .25s steps(2) infinite; }
@@ -99,8 +100,8 @@ button { font-family: inherit; }
 .person canvas { width: 48px; height: 48px; image-rendering: pixelated; border: 1px solid var(--line); flex: none; }
 .empty-note { color: var(--mute); font-size: 13px; padding: 20px 0; text-align: center; }
 
-#toast { position: fixed; left: 50%; top: 18%; transform: translateX(-50%); background: #0e0e11; border: 1px solid var(--hi); color: var(--hi);
-  padding: 10px 16px; font-size: 14px; z-index: 30; letter-spacing: .05em; white-space: nowrap; animation: toast 2.2s forwards; pointer-events: none; }
+#toast { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 64px); max-width: 92vw; transform: translateX(-50%); background: #0e0e11; border: 1px solid var(--hi); color: var(--hi);
+  padding: 10px 16px; font-size: 14px; z-index: 30; letter-spacing: .05em; text-align: center; width: max-content; animation: toast 2.2s forwards; pointer-events: none; }
 @keyframes toast { 0% { opacity: 0; transform: translate(-50%, 6px); } 12%, 80% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; } }
 
 /* title screen */
@@ -150,4 +151,21 @@ button { font-family: inherit; }
 #app.choosing #nav { display: none !important; }
 #dialog.compact { min-height: 0; padding: 8px 10px; }
 #dialog.compact #line { line-height: 1.5; }
+#dialog.compact #speaker:empty { display: none; }
 #app.choosing #choices { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+
+/* while someone is talking the action bar can't be used: show it as resting */
+#app.talking #nav { opacity: .35; pointer-events: none; }
+button, #dialog, .card.pick { touch-action: manipulation; }
+#choices button:focus-visible, #nav button:focus-visible { outline: 2px solid var(--hi); outline-offset: 1px; }
+#choices button:disabled { opacity: .55; cursor: default; }
+/* clues already tried for the question being asked */
+.card.pick.tried { opacity: .45; cursor: default; }
+.card.pick.tried:active { border-color: var(--line); background: #141417; }
+/* the picture made shorter so that a long menu fits */
+#stage.fit { aspect-ratio: auto; }
+/* phone on its side: keep the text and the buttons in view */
+@media (orientation: landscape) and (max-height: 500px) { #stage { aspect-ratio: auto; height: 50vh; } #panel { min-height: 0; } }
+/* short phones (an iPhone SE inside Safari): a slightly smaller picture, so the text and the bottom bar stay in view */
+@media (max-height: 620px) and (orientation: portrait) { #stage { aspect-ratio: auto; height: min(75vw, 45vh); } #panel { min-height: 160px; } }
+#hud-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 6px; }

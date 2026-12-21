@@ -32,7 +32,7 @@
 
   // ---------------------------------------------------------------- state
   G.newState = function () {
-    return { chapter: null, clues: [], newClues: {}, clueText: {}, people: {}, flags: {}, signal: 5, hints: 3, mistakes: 0, hintsUsed: 0, time: '23:58', onAir: false };
+    return { chapter: null, clues: [], newClues: {}, clueText: {}, people: {}, flags: {}, signal: 5, hints: 3, mistakes: 0, hintsUsed: 0, time: '23:58', onAir: false, seen: {} };
   };
   G.save = function () { try { localStorage.setItem(saveKey(G.ep), JSON.stringify(G.st)); } catch (e) { } };
   var CLEAR_KEY = 'midnightcall.cleared.v1';
@@ -41,6 +41,9 @@
   G.markCleared = function (ep) { var a = G.clearedList(); if (a.indexOf(ep) < 0) { a.push(ep); try { localStorage.setItem(CLEAR_KEY, JSON.stringify(a)); } catch (e) { } } };
   G.load = function (ep) { try { var s = localStorage.getItem(saveKey(ep)); return s ? JSON.parse(s) : null; } catch (e) { return null; } };
   G.clearSave = function (ep) { try { localStorage.removeItem(saveKey(ep || G.ep)); } catch (e) { } };
+  // progress inside an investigation is saved too, so closing the browser there loses nothing
+  G.saveMid = function () { if (!G.st || !G.ep) return; G.st.seen = G.seen; G.st.mid = G.st.chapter; G.save(); };
+  G.resumed = function () { return !!(G.st && G.st.mid && G.st.mid === G.st.chapter); };
   G.flag = function (k, v) { if (v === undefined) return !!G.st.flags[k]; G.st.flags[k] = v; };
 
   // ---------------------------------------------------------------- render loop
@@ -103,7 +106,14 @@
     if (ws.camX < W2 - 161) [[0, 0], [-1, -1], [-1, 0], [-1, 1], [-2, -2], [-2, -1], [-2, 0], [-2, 1], [-2, 2]].forEach(function (p) { bset(156 + p[0], 60 + p[1], blink); });
   }
 
-  var OUTDOOR = { title: 1, walk: 1, fogscape: 1 };
+  // screen position -> 160x120 picture position; the picture keeps 4:3 inside the canvas box (object-fit: contain)
+  function toPixel(e) {
+    var r = cv.getBoundingClientRect(), k = Math.min(r.width / 160, r.height / 120) || 1;
+    return [(e.clientX - r.left - (r.width - 160 * k) / 2) / k, (e.clientY - r.top - (r.height - 120 * k) / 2) / k];
+  }
+  G._toPixel = toPixel;
+
+  var OUTDOOR = { title: 1, walk: 1, fogscape: 1, pier: 1, boat: 1, cape: 1, sea1996: 1 };
   G.setScene = function (id, state) { G.scene = id; G.sceneState = state || {}; G.spots = []; if (window.SND && SND.waves) SND.waves(OUTDOOR[id] ? 'out' : 'in'); };
   G.patchScene = function (p) { Object.assign(G.sceneState, p); };
 
@@ -175,7 +185,7 @@
   G.song = function (name, sec) {
     var bar = $('songbar'); bar.classList.remove('hidden'); $('song-name').textContent = '♪ ' + T(name);
     $('song-left').textContent = sec ? tf('残り {0}', Math.floor(sec / 60) + ':' + ('0' + sec % 60).slice(-2)) : 'ON AIR';
-    SND.song(true);
+    SND.song(true, /ワルツ/.test(name) ? 'waltz' : 'blues');
   };
   G.songLeft = function (txt) { $('song-left').textContent = T(txt); };
   G.songOff = function () { $('songbar').classList.add('hidden'); SND.song(false); };
@@ -217,6 +227,14 @@
       }
       return;
     }
+    var ch = $('choices');
+    if (!ch.classList.contains('hidden')) {   // a menu is open: up/down (or a number) picks, Enter decides
+      var bs = Array.prototype.slice.call(ch.querySelectorAll('button')), at = bs.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); var to = at < 0 ? (e.key === 'ArrowDown' ? 0 : bs.length - 1) : (at + (e.key === 'ArrowDown' ? 1 : bs.length - 1)) % bs.length; if (bs[to]) bs[to].focus(); return; }
+      if (/^[1-9]$/.test(e.key) && bs[+e.key - 1]) { e.preventDefault(); bs[+e.key - 1].click(); return; }
+      if ((e.key === ' ' || e.key === 'Enter') && at >= 0) return;   // the browser presses the focused button
+    }
+    if (document.activeElement && document.activeElement.tagName === 'BUTTON' && (e.key === ' ' || e.key === 'Enter') && !tapResolver) return;
     if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); onAdvance(e); }
   });
   document.addEventListener('keyup', function (e) {
@@ -239,7 +257,7 @@
   cv.addEventListener('click', function (e) {
     if (holdActive) { holdActive = false; return; }   // the long press already moved Ruka
 
-    var r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 160, y = (e.clientY - r.top) / r.height * 120;
+    var pt = toPixel(e), x = pt[0], y = pt[1];
     if (G.walkState && G.walkInputOn) { G._walkTap(x, y); return; }
     if (actionResolver && G.spots.length) {
       for (var i = G.spots.length - 1; i >= 0; i--) {
@@ -277,9 +295,15 @@
     }
     return out;
   }
+  // the part not typed yet is laid out too, but invisible, so lines never jump while the text is typed
   function html(tokens, n) {
-    var s = '', open = null;
-    for (var i = 0; i < Math.min(n, tokens.length); i++) {
+    var s = '', open = null, cut = Math.min(n, tokens.length);
+    for (var i = 0; i <= tokens.length; i++) {
+      if (i === cut && cut < tokens.length) {
+        if (open === 'em') s += '</em>'; else if (open) s += '</span>';
+        return s + '<span class="untyped" aria-hidden="true">' + esc(tokens.slice(cut).filter(function (x) { return x.k !== 'em-open' && x.k !== 'em-close'; }).map(function (x) { return x.c; }).join('')) + '</span>';
+      }
+      if (i >= tokens.length) break;
       var t = tokens[i];
       if (t.k === 'em-open') { if (open) s += '</span>'; s += '<em>'; open = 'em'; continue; }
       if (t.k === 'em-close') { if (open === 'em') s += '</em>'; open = null; continue; }
@@ -290,7 +314,11 @@
     if (open === 'em') s += '</em>'; else if (open) s += '</span>';
     return s;
   }
+  // sound on/off and text speed are remembered between visits
+  var OPT_KEY = 'midnightcall.opts.v1';
   G.speed = 28;
+  (function () { try { var o = JSON.parse(localStorage.getItem(OPT_KEY) || '{}'); if (o.speed === 12 || o.speed === 28 || o.speed === 42) G.speed = o.speed; if (o.sound === false) SND.setOn(false); } catch (e) { } })();
+  function saveOpts() { try { localStorage.setItem(OPT_KEY, JSON.stringify({ speed: G.speed, sound: SND.isOn() })); } catch (e) { } }
   function setFace(who, opt) {
     var d = $('dialog'), f = $('face'), ch = G.CHARS[who];
     if (!who || !ch) { d.classList.add('narr'); $('speaker').textContent = T(opt && opt.label || ''); return; }
@@ -301,7 +329,8 @@
   }
   G.say = function (who, text, opt) {
     opt = opt || {};
-    hideChoices(); $('dialog').classList.remove('compact');
+    hideChoices(); $('dialog').classList.remove('compact'); app.classList.add('talking');
+    if (who && G.PEOPLE[who] && G.st && !(who in G.st.people)) G.st.people[who] = '';
     setFace(who, opt);
     if (opt.sfx) SND.play(opt.sfx);
     if (opt.shake) G.shake();
@@ -327,10 +356,10 @@
     });
   };
   G.n = function (text, opt) { return G.say(null, text, opt); };
-  G.prompt = function (text) { $('dialog').classList.add('compact'); setFace(null); $('line').innerHTML = html(parse(T(text)), 9999); $('next').classList.remove('show'); };
+  G.prompt = function (text) { app.classList.remove('talking'); $('dialog').classList.add('compact'); setFace(null); $('line').innerHTML = html(parse(T(text)), 9999); $('next').classList.remove('show'); };
 
   // ---------------------------------------------------------------- choices
-  function hideChoices() { $('choices').classList.add('hidden'); $('choices').innerHTML = ''; app.classList.remove('choosing'); }
+  function hideChoices() { $('choices').classList.add('hidden'); $('choices').innerHTML = ''; app.classList.remove('choosing'); $('stage').style.height = ''; $('stage').classList.remove('fit'); }
   G.hideChoices = hideChoices;
   G.choose = function (opts, q) {
     var box = $('choices'); box.innerHTML = ''; box.classList.remove('hidden'); app.classList.add('choosing');
@@ -341,14 +370,24 @@
         if (o.hidden) return;
         var b = document.createElement('button'); b.innerHTML = esc(T(o.text)) + (o.tag ? '<span class="tag">' + esc(T(o.tag)) + '</span>' : '');
         if (o.cls) b.className = o.cls;
+        if (o.off) b.disabled = true;
         b.addEventListener('click', function () { SND.init(); SND.play('page'); hideChoices(); resolve(i); });
         box.appendChild(b);
       });
       revealChoices();
     });
   };
-  // keep every choice on screen: after layout settles, scroll so the last button is visible
+  // keep every choice on screen: if the list runs past the bottom, first make the picture smaller
+  // (never below 45% of its height), then scroll so that the last button is visible
+  function fitStage() {
+    var stg = $('stage'), box = $('choices'); stg.style.height = ''; stg.classList.remove('fit');
+    if (!box || box.classList.contains('hidden') || !box.lastElementChild) return;
+    var vh = window.innerHeight || document.documentElement.clientHeight, h = stg.getBoundingClientRect().height;
+    var bottom = box.getBoundingClientRect().bottom + (window.pageYOffset || 0), over = bottom - vh;
+    if (over > 0 && h > 0) { stg.classList.add('fit'); stg.style.height = Math.round(Math.max(h * 0.45, h - over)) + 'px'; }
+  }
   function revealChoices() {
+    fitStage();
     var go = function () {
       var box = $('choices'); if (!box || box.classList.contains('hidden')) return;
       var last = box.lastElementChild; if (!last) return;
@@ -357,6 +396,7 @@
     };
     setTimeout(go, 30); setTimeout(go, 350);
   }
+  window.addEventListener('resize', function () { if (!$('choices').classList.contains('hidden')) fitStage(); });
   G.revealChoices = revealChoices;
 
   // ---------------------------------------------------------------- clues / people
@@ -393,10 +433,10 @@
   $('modal-close').addEventListener('click', function () { closeModal(null); });
   $('modal').addEventListener('click', function (e) { if (e.target === $('modal')) closeModal(null); });
 
-  function clueCard(id, pick) {
-    var c = document.createElement('div'); c.className = 'card' + (pick ? ' pick' : '');
+  function clueCard(id, pick, tried) {
+    var c = document.createElement('div'); c.className = 'card' + (pick ? ' pick' : '') + (tried ? ' tried' : '');
     var cl = G.CLUES[id];
-    c.innerHTML = '<h4><span>' + esc(T(cl.name)) + (G.st.newClues[id] ? '<span class="new">NEW</span>' : '') + '</span><small>' + esc(T(cl.cat || '')) + '</small></h4><p>' + esc(T(G.clueDesc(id))) + '</p>';
+    c.innerHTML = '<h4><span>' + esc(T(cl.name)) + (G.st.newClues[id] ? '<span class="new">NEW</span>' : '') + '</span><small>' + esc(T(tried ? 'ちがった' : (cl.cat || ''))) + '</small></h4><p>' + esc(T(G.clueDesc(id))) + '</p>';
     return c;
   }
   // mode: view | pick. Returns clue id (pick) or null.
@@ -413,8 +453,8 @@
           if (opts.only) { var sn = document.createElement('div'); sn.className = 'empty-note'; sn.textContent = tf('手帳から、候補を{0}つにしぼった', opts.only.length); body.appendChild(sn); }
           if (!list.length) { body.innerHTML += '<div class="empty-note">' + T('まだ何も記録していない') + '</div>'; }
           list.forEach(function (id) {
-            var c = clueCard(id, pick);
-            if (pick) c.addEventListener('click', function () { SND.play('page'); closeModal(id); });
+            var no = pick && opts.tried && opts.tried.indexOf(id) >= 0, c = clueCard(id, pick, no);
+            if (pick && !no) c.addEventListener('click', function () { SND.play('page'); closeModal(id); });
             body.appendChild(c);
           });
           if (!pick) setTimeout(function () { G.st.newClues = {}; }, 50);
@@ -463,14 +503,14 @@
       modalResolve = resolve;
       openModal('メニュー', null, function (body) {
         var items = [
-          { t: tf('音：{0}', T(SND.isOn() ? 'オン' : 'オフ')), f: function () { SND.setOn(!SND.isOn()); closeModal(null); } },
-          { t: tf('文字の速さ：{0}', T(G.speed > 30 ? 'ゆっくり' : G.speed < 20 ? 'はやい' : 'ふつう')), f: function () { G.speed = G.speed > 30 ? 12 : G.speed < 20 ? 28 : 42; closeModal(null); } },
+          { t: tf('音：{0}', T(SND.isOn() ? 'オン' : 'オフ')), f: function () { SND.setOn(!SND.isOn()); saveOpts(); closeModal(null); } },
+          { t: tf('文字の速さ：{0}', T(G.speed > 30 ? 'ゆっくり' : G.speed < 20 ? 'はやい' : 'ふつう')), f: function () { G.speed = G.speed > 30 ? 12 : G.speed < 20 ? 28 : 42; saveOpts(); closeModal(null); } },
           { t: '手帳を見る', f: function () { closeModal(null); G.notebook(); } },
           { t: G.lang === 'en' ? '言語：English' : '言語：日本語', f: function () { G.setLang(G.lang === 'en' ? 'ja' : 'en'); G.applyStatic(); closeModal(null); G.toast('言語を切り替えました'); } },
-          { t: 'タイトルへ戻る（章の始めから再開できます）', f: function () { closeModal(null); location.reload(); } }
+          { t: 'タイトルへ戻る（つづきから再開できます）', f: function () { closeModal(null); location.reload(); } }
         ];
         items.forEach(function (it) { var c = document.createElement('div'); c.className = 'card pick'; c.innerHTML = '<h4><span>' + esc(T(it.t)) + '</span></h4>'; c.onclick = it.f; body.appendChild(c); });
-        var info = document.createElement('div'); info.className = 'card'; info.innerHTML = T('<p>ミッドナイト・コール 試作版（第1〜5話・シーズン1）\n電波：推理を間違えると1本減り、0本で放送事故（推理のやり直し）。\n手帳の「時刻表」：手がかりに出てくる時刻を、早い順に見られます。\nハガキ：困ったときのヒント。1話に3枚。</p>'); body.appendChild(info);
+        var info = document.createElement('div'); info.className = 'card'; info.innerHTML = T('<p>ミッドナイト・コール（第1〜5話・シーズン1）\n電波：推理を間違えると1本減り、0本で放送事故（その推理のやり直し）。推理をひとつ終えると、少し戻る。\n手帳の「時刻表」：手がかりに出てくる時刻を、早い順に見られます。\nハガキ：困ったときのヒント。1話に3枚。\nセーブ：章の始めと、調査の途中で自動。</p>'); body.appendChild(info);
         var about = document.createElement('div'); about.className = 'card about'; about.innerHTML = '<p>' + esc(G.copyright()) + '<br>' + esc(T('無断転載・再配布は禁止です。実況・スクリーンショットは歓迎します。')) + '</p>'; body.appendChild(about);
       });
     });
@@ -501,8 +541,11 @@
   // run a deduction phase; on broadcast accident, restart it with full signal
   G.phase = async function (fn) {
     for (;;) {
-      var keep = G.st.signal;
-      try { await fn(); return; } catch (e) {
+      try {
+        await fn();
+        if (G.st.signal < 5) { G.st.signal = Math.min(5, G.st.signal + 2); G.drawSignal(); G.toast('電波が少し戻った'); }
+        return;
+      } catch (e) {
         if (!e || !e.over) throw e;
         G.songOff(); G.setScene('black'); G.fx.static = 2; SND.play('static');
         await G.caption('放送事故', 'BROADCAST ACCIDENT', 1800); G.fx.static = 0;
@@ -528,24 +571,29 @@
     return have.filter(function (id) { return pick.indexOf(id) >= 0; });
   };
   G.presentAsk = async function (prompt, ok, wrongLine) {
+    var tried = [];
     for (;;) {
-      var id = await G.notebook({ mode: 'pick', prompt: prompt, only: G.shortlist(ok, prompt, 5) });
+      var id = await G.notebook({ mode: 'pick', prompt: prompt, only: G.shortlist(ok, prompt, 5), tried: tried });
       if (!id) { await G.n(T(prompt) + T('\n（手帳から手がかりを選ぼう）')); continue; }
       if (ok.indexOf(id) >= 0) { SND.play('right'); return id; }
+      tried.push(id);
       await G.damage(typeof wrongLine === 'function' ? wrongLine(id) : (wrongLine || 'それじゃない……。話が噛み合わない。'));
     }
   };
   G.askChoice = async function (q, options, okIndex, wrongLine) {
+    var tried = {};
     for (;;) {
-      await G.n(q, { noWait: true });
-      var c = await G.choose(options);
+      G.prompt(q);
+      var c = await G.choose(options.map(function (o, i) { return tried[i] ? { text: o, cls: 'done', tag: 'ちがった', off: true } : o; }));
       if (Array.isArray(okIndex) ? okIndex.indexOf(c) >= 0 : c === okIndex) { SND.play('right'); return c; }
+      tried[c] = true;
       await G.damage(wrongLine || '……違う。もう一度考えよう。');
     }
   };
-  // testimony battle. cfg: {who, lines:[{key,text}], pairs:{key:{ok:[ids], run}}, need:[keys], wrong:fn}
+  // testimony battle. cfg: {who, lines:[{key,text}], pairs:{key:{ok:[ids], soft:{id:reply}, run}}, need:[keys], wrong:fn}
+  // soft: a sensible clue that isn't enough yet. The witness answers it, and no signal is lost.
   G.testimony = async function (cfg) {
-    var broken = {};
+    var broken = {}, tried = {};
     for (;;) {
       if (cfg.need.every(function (k) { return broken[k]; })) return;
       G.prompt(tf('【{0}】\n矛盾している証言を選び、手がかりをつきつけよう。', T(cfg.title)));
@@ -558,13 +606,17 @@
       await G.say(cfg.who, L.text);
       var c = await G.choose(['つきつける', 'ほかの証言を見る']);
       if (c === 1) continue;
-      var allOk = []; Object.keys(cfg.pairs).forEach(function (k) { if (!broken[k]) cfg.pairs[k].ok.forEach(function (x) { if (allOk.indexOf(x) < 0) allOk.push(x); }); });
-      var nRight = G.st.clues.filter(function (x) { return allOk.indexOf(x) >= 0; }).length;
-      var id = await G.notebook({ mode: 'pick', prompt: tf('「{0}」\nこの証言とぶつかる手がかりは？', T(L.text)), only: G.shortlist(allOk, cfg.title, Math.min(7, Math.max(5, nRight + 2))) });
+      var allOk = []; Object.keys(cfg.pairs).forEach(function (k) { if (!broken[k]) cfg.pairs[k].ok.filter(G.hasClue).slice(0, 2).forEach(function (x) { if (allOk.indexOf(x) < 0) allOk.push(x); }); });
+      var nRight = allOk.length;   // at most two answers per statement, so the list stays short
+      var id = await G.notebook({ mode: 'pick', prompt: tf('「{0}」\nこの証言とぶつかる手がかりは？', T(L.text)), only: G.shortlist(allOk, cfg.title, Math.min(6, Math.max(5, nRight + 2))), tried: tried[L.key] });
       if (!id) continue;
       var P = cfg.pairs[L.key];
       if (P && P.ok.indexOf(id) >= 0) { var r = await P.run(id); if (r !== false) { SND.play('right'); G.flash(); broken[L.key] = true; } }
-      else await G.damage(cfg.wrong ? cfg.wrong(L.key, id) : null);
+      else {
+        (tried[L.key] = tried[L.key] || []).push(id);
+        if (P && P.soft && P.soft[id]) { await G.say(cfg.who, P.soft[id]); await G.say('ruka', '（……惜しい。目のつけどころは悪くない。でも、これだけでは崩せない）', { label: '汐見ルカ（心の声）' }); }
+        else await G.damage(cfg.wrong ? cfg.wrong(L.key, id) : null);
+      }
     }
   };
   // final script builder. slots: [{label, kind:'person'|'choice'|'clue', options, ok:[...]}]
@@ -628,6 +680,7 @@
         var showDeduce = cfg.deduce && (!cfg.deduceVisible || cfg.deduceVisible());
         $('nav-deduce').classList.toggle('hidden', !showDeduce);
         $('nav-deduce').classList.toggle('attn', !!(cfg.deduceReady && cfg.deduceReady()));
+        G.saveMid();
         G.prompt(tf('〔{0}〕\n画面をタップして調べよう。', T(L.name)));
         var a = await new Promise(function (r) { actionResolver = r; });
         if (a.type === 'spot') {
@@ -675,11 +728,11 @@
     Object.assign(st, cfg.state || {});
     function enterWalk() { G.setScene(cfg.scene, st); G.walkState = st; G.spots = cfg.spots.filter(function (s) { return !s.hidden || !s.hidden(); }); st.spots = G.spots; }
     enterWalk();
-    if (cfg.nav) { $('nav').classList.remove('hidden'); $('nav-move-label') && 0; }
     try {
       for (;;) {
         enterWalk();
         if (cfg.nav) {
+          G.saveMid();
           $('nav').classList.remove('hidden');
           $('nav').querySelector('[data-nav=move]').textContent = T('移動');
           $('nav-deduce').classList.toggle('hidden', !cfg.deduce);
@@ -721,6 +774,7 @@
       var hb = nav.querySelector('[data-nav=hint]'); if (hb && hb.firstChild) hb.firstChild.nodeValue = T('ハガキ') + ' ';
       $('nav-deduce').textContent = T('推理する');
     }
+    $('hud-title').textContent = T('ミッドナイト・コール');
     $('modal-close').textContent = T('とじる');
     $('menu-btn').setAttribute('aria-label', T('メニュー'));
   };
@@ -759,12 +813,12 @@
         b.className = 'locked'; b.disabled = true; b.setAttribute('aria-disabled', 'true');
         b.innerHTML = esc(T(ep.title)) + '<small>' + esc(tf('第{0}話をクリアすると遊べます', i)) + '</small>';
         m.appendChild(b); return;
-      } b.innerHTML = esc(T(ep.title)) + '<small>' + esc(T(ep.sub)) + (saved && saved.chapter ? T('　（つづきから）') : '') + '</small>';
+      } b.innerHTML = esc(T(ep.title)) + '<small>' + esc(T(ep.sub)) + (saved && saved.chapter ? T('　（つづきから）') : G.isCleared(ep.id) ? T('　（クリア済み）') : '') + '</small>';
       b.onclick = async function () {
         var st = saved && saved.chapter ? saved : null;
         if (st) {
           m.style.display = 'none';
-          var c = await G.listModal(ep.title, [{ text: 'つづきから', desc: '章のはじめから再開します' }, { text: 'はじめから' }]);
+          var c = await G.listModal(ep.title, [{ text: 'つづきから', desc: st.mid && st.mid === st.chapter ? '調査の途中から再開します' : '章のはじめから再開します' }, { text: 'はじめから' }]);
           m.style.display = '';
           if (c === null || c === undefined) return;
           if (c === 1) st = null;
@@ -787,15 +841,26 @@
     function start(ep, st) {
       SND.init(); SND.ambient(true); m.remove(); app.classList.remove('title');
       G.ep = ep.id; G.chapters = ep.chapters; G.CHARS = ep.chars; G.PEOPLE = ep.people; G.CLUES = ep.clues;
-      G.st = st; G.seen = {}; G.drawSignal(); G.setTime(st.time || ep.startTime || '23:30'); G.setOnAir(!!st.onAir);
+      G.st = st; G.seen = st.seen || (st.seen = {}); G.drawSignal(); G.setTime(st.time || ep.startTime || '23:30'); G.setOnAir(!!st.onAir);
       G.run(st.chapter);
     }
+  };
+  // the result page at the end of every episode
+  G.result = async function (thanks) {
+    var m = G.st.mistakes, h = G.st.hintsUsed;
+    var rank = (m === 0 && h === 0) ? 'S　名DJ' : (m <= 2 ? 'A　敏腕DJ' : (m <= 5 ? 'B　新人DJ' : 'C　見習いDJ'));
+    await G.n(tf('【結果】\n推理のミス：{0}回\nハガキ（ヒント）：{1}枚\n手がかり：{2} / {3}\n\nランク：{4}', m, h, G.st.clues.length, Object.keys(G.CLUES).length, T(rank)));
+    await G.n(thanks);
+    G.clearSave();
+    await G.choose(['タイトルへ戻る']);
+    location.reload();
   };
   G.run = async function (fromId) {
     var idx = 0;
     if (fromId) G.chapters.forEach(function (c, i) { if (c.id === fromId) idx = i; });
     for (var i = idx; i < G.chapters.length; i++) {
       var C = G.chapters[i];
+      if (G.st.chapter !== C.id) { G.st.mid = null; }
       G.st.chapter = C.id; G.save();
       if (C.id === 'end') G.markCleared(G.ep);
       G.setTitle(C.title || 'ミッドナイト・コール');

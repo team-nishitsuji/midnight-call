@@ -114,6 +114,11 @@
   // =========================================================================
   var S = {};
 
+  // dark water between the far sea and the quay (without it the last picture showed through there)
+  function quayWater(y0, y1, t, cam) {
+    shadeRect(0, y0, W, y1 - y0, function (x, y) { return 1.0 - (y - y0) / (y1 - y0) * 0.45; });
+    for (var k = 0; k < 9; k++) { var wy = y0 + 1 + Math.floor(hash(k, 91) * (y1 - y0 - 2)), wx = Math.floor((hash(k, 92) * 340 + t * 0.005 - cam * 0.85) % 340); if (wx < 0) wx += 340; if (wx < W) hline(wx, wx + 3 + k % 5, wy, 2); }
+  }
   function skyAndSea(t, horizon, opt) {
     opt = opt || {};
     shadeRect(0, 0, W, horizon, function (x, y) { return 0.6 + (y / horizon) * 2.2; });
@@ -565,6 +570,7 @@
     // sea band
     shadeRect(0, 70, W, 18, function (x, y) { return 1.6 - (y - 70) / 18 * 0.6; });
     for (var q = 0; q < 24; q++) { var wy = 72 + Math.floor(hash(q, 21) * 14), wxx = Math.floor((hash(q, 22) * 400 + t * 0.006 - cam * 0.6) % 400); if (wxx >= 0 && wxx < W) hline(wxx, wxx + 3 + q % 4, wy, 3); }
+    quayWater(88, 101, t, cam);
     function X(wx) { return Math.round(wx - cam); }
     // --- mid layer, world coordinates ---
     // bus stop
@@ -669,6 +675,7 @@
     // water
     shadeRect(0, 66, W, 22, function (x, y) { return 1.4 - (y - 66) / 22 * 0.5; });
     for (var q = 0; q < 26; q++) { var wy = 68 + Math.floor(hash(q, 33) * 18), wx = Math.floor((hash(q, 34) * 500 + t * 0.006 - cam * 0.7) % 500); if (wx >= 0 && wx < W) hline(wx, wx + 2 + q % 4, wy, 3); }
+    quayWater(88, 101, t, cam);
     // broadcast van
     var v = X(14);
     rect(v, 72, 50, 26, 7); rect(v + 50, 80, 14, 18, 6); rect(v + 52, 82, 8, 7, 3);
@@ -819,11 +826,26 @@
   };
 
   S.cu_lever = function (t, s) {
-    shadeRect(0, 0, W, H, function (x, y) { return 2.6; });
-    poly([[30, 110], [120, 20], [136, 34], [46, 120]], 6); poly([[118, 14], [146, 14], [150, 44], [122, 44]], 8);
-    // leather glove grain pressed into the frost on the grip
-    for (var y = 16; y < 44; y++) for (var x = 120; x < 150; x++) if ((x * 7 + y * 13) % 5 === 0 && hash(x, y) > 0.3) pset(x, y, 5);
-    for (var k = 0; k < 5; k++) ring(134, 28, 3 + k * 2, 6);
+    // office wall, the slotted iron plate, the arm, and a frosted grip with the grain of a leather glove in it
+    shadeRect(0, 0, W, H, function (x, y) { return 2.5 + ((x >> 4) % 2 ? 0.15 : 0) - y / H * 0.5; });
+    rect(44, 10, 46, 100, 3); frame(44, 10, 46, 100, 5); frame(46, 12, 42, 96, 2);
+    [[50, 16], [84, 16], [50, 104], [84, 104]].forEach(function (b) { disc(b[0], b[1], 2, 6); pset(b[0], b[1], 2); });
+    rect(63, 22, 8, 74, 0); vline(62, 22, 95, 5); vline(71, 22, 95, 2);
+    poly([[62, 92], [72, 92], [118, 48], [108, 40]], 5); line(63, 92, 109, 41, 7); line(72, 92, 117, 49, 2);
+    disc(67, 90, 7, 4); ring(67, 90, 7, 6); disc(67, 90, 2, 1);
+    // the grip: a fat wooden cylinder, white with frost
+    poly([[98, 40], [128, 12], [144, 28], [114, 57]], 8); line(98, 40, 128, 12, 10); line(114, 57, 144, 28, 5); line(128, 12, 144, 28, 9);
+    for (var y = 12; y < 58; y++) for (var x = 98; x < 145; x++) {
+      if (pget(x, y) !== 8) continue;
+      var u = (x - 98) + (40 - y), v = (x - 98) - (40 - y);        // along / across the grip
+      var pressed = false;
+      for (var f = 0; f < 4; f++) { var c = 12 + f * 13; if (Math.abs(u - c) < 5 && v > -2 && v < 28) pressed = true; }
+      if (pressed) pset(x, y, (((u >> 1) + (v >> 1)) % 2) ? 5 : 7);  // fine lattice where each finger was
+      else if (hash(x, y) > 0.72) pset(x, y, hash(y, x) > 0.5 ? 10 : 9);
+    }
+    // cold air falling off the metal
+    for (var k = 0; k < 14; k++) { var fy = (hash(k, 61) * 60 + t * 0.012) % 60; pset(98 + hash(k, 62) * 48, 50 + fy, 6); }
+    vignette(3);
   };
   S.cu_notebook = function (t, s) {
     shadeRect(0, 0, W, H, function (x, y) { return 2.2; });
@@ -1055,6 +1077,8 @@
     // sea
     shadeRect(0, 64, W, 18, function (x, y) { return 1.4 - (y - 64) / 18 * 0.5; });
     for (var q = 0; q < 22; q++) { var wy = 66 + Math.floor(hash(q, 83) * 14), wx = Math.floor((hash(q, 84) * 400 + t * 0.006 - cam * 0.6) % 400); if (wx >= 0 && wx < W) hline(wx, wx + 2 + q % 3, wy, 3); }
+    // the grassy edge of the cape between the sea and the path
+    for (var gy = 82; gy < 100; gy++) for (var gx0 = 0; gx0 < W; gx0++) { var gw = gx0 + cam, edge = 83 + Math.round(Math.sin(gw / 17) * 1.5 + Math.sin(gw / 7)); if (gy < edge) gray(gx0, gy, 0.9); else gray(gx0, gy, 1.1 + (gy - edge) / 17 * 1.1 + (hash(gw, gy) > 0.86 ? 0.9 : 0)); }
     // rocks
     [[60, 6], [150, 9], [230, 5]].forEach(function (r) { var rx = X(r[0]); poly([[rx, 84], [rx + r[1], 76], [rx + r[1] * 2 + 4, 84]], 1); });
     // Yasu's light truck
@@ -1281,6 +1305,7 @@
   // =========================================================================
   function render(id, t, state) {
     var f = S[id] || S.black;
+    buf.fill(0);   // never let the previous picture show through
     f(t || 0, state || {});
     if (state && state.static) {
       for (var i = 0; i < 900 * state.static; i++) { var x = Math.floor(Math.random() * W), y = Math.floor(Math.random() * H); pset(x, y, Math.random() > 0.5 ? 9 : 1); }
