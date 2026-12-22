@@ -947,6 +947,18 @@
 
   // ---------------------------------------------------------------- investigation hub
   // cfg: {locs:{id:{name, scene, state(), spots()}}, start, deduce: async()=>bool, hint}
+  // a moment with no puzzle in it: the player only decides how Ruka behaves. opts: [[button, [who, line, options], ...], ...]
+  G.mood = async function (q, opts) {
+    G.prompt(q);
+    var i = await G.choose(opts.map(function (o) { return o[0]; }));
+    for (var k = 1; k < opts[i].length; k++) {
+      var l = opts[i][k];
+      if (l[0] === 'think') await G.say('ruka', l[1], { label: '汐見ルカ（心の声）' }); else await G.say(l[0], l[1], l[2]);
+    }
+    return i;
+  };
+  // something that happens once in the middle of an investigation, when ready() says so
+  G.once = function (flag, ready, run) { return async function () { if (G.flag(flag) || !ready()) return false; G.flag(flag, true); await run(); return true; }; };
   G.explore = async function (cfg) {
     var loc = cfg.start;
     $('nav').classList.remove('hidden');
@@ -972,6 +984,7 @@
         if (a.type === 'spot') {
           var key = G.scene + ':' + a.spot.id; var first = !G.seen[key]; G.seen[key] = true;
           await a.spot.run(first);
+          if (cfg.beat && await cfg.beat()) enter(loc);
         } else if (a.type === 'move' && cfg.leave) {
           var lids = Object.keys(cfg.locs);
           if (lids.length === 1) { SND.play('door'); break; }
@@ -1051,6 +1064,7 @@
         var keepNav = cfg.nav; if (keepNav) $('nav').classList.add('hidden');
         G.walkState = null;
         var res = await sp.run();
+        if (cfg.beat) await cfg.beat();
         if ((sp.exit && res !== 'stay') || res === 'exit') break;
       }
     } finally { G.walkInputOn = false; G.walkState = null; G.spots = []; $('nav').classList.add('hidden'); }
