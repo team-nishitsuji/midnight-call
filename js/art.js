@@ -1183,9 +1183,11 @@
     for (var hy = 48; hy < 104; hy += 2) for (var hx = 104 + (hy % 4); hx < 142; hx += 4) pset(hx, hy, 5);
     // the pass
     line(118, 62, 124, 68, 1); line(124, 62, 118, 68, 1);
-    text('KIRIMI', 104, 74, 1);
-    disc(70, 84, 1, 1); text('HUT', 64, 88, 2);
+    if (!s.places) text('KIRIMI', 104, 74, 1);
+    disc(70, 84, 1, 1); if (!s.places) text('HUT', 64, 88, 2);
     text('FM', 44, 40, 1);
+    // the places of the route sheet: a letter, and the numbers of the times put there
+    (s.places || []).forEach(function (p) { rect(p.x - 5, p.y - 5, 11, 11, p.n ? 1 : 10); frame(p.x - 5, p.y - 5, 11, 11, 1); text(p.id, p.x - 2, p.y - 3, p.n ? 10 : 1); if (p.n) text(p.n, p.x + 8, p.y - 3, 1); });
     vignette(3);
   };
 

@@ -42,9 +42,44 @@
   G.load = function (ep) { try { var s = localStorage.getItem(saveKey(ep)); return s ? JSON.parse(s) : null; } catch (e) { return null; } };
   G.clearSave = function (ep) { try { localStorage.removeItem(saveKey(ep || G.ep)); } catch (e) { } };
   // progress inside an investigation is saved too, so closing the browser there loses nothing
-  G.saveMid = function () { if (!G.st || !G.ep) return; G.st.seen = G.seen; G.st.mid = G.st.chapter; G.save(); };
+  G.saveMid = function () { if (!G.st || !G.ep) return; G.st.seen = G.seen; G.st.mid = G.st.chapter; if (!rp) G.save(); };
   G.resumed = function () { return !!(G.st && G.st.mid && G.st.mid === G.st.chapter); };
   G.flag = function (k, v) { if (v === undefined) return !!G.st.flags[k]; G.st.flags[k] = v; };
+
+  // ---------------------------------------------------------------- the player's own saves
+  // The story runs as one long script, so a save holds the state at the start of the chapter and everything the
+  // player has done since. Loading plays those steps again, silently and at once, up to the very same line.
+  // If a later version of the game has changed the chapter, the replay stops at the first difference and play goes on from there.
+  var rec = null, rp = null, SLOTS = 3;
+  function slotKey(i) { return 'midnightcall.slot' + i + '.v1'; }
+  function hash(s) { var x = 5381; s = String(s); for (var i = 0; i < s.length; i++) x = (x * 33 ^ s.charCodeAt(i)) >>> 0; return x.toString(36); }
+  function note(kind, key, v) { if (rec) rec.log.push(v === undefined ? [kind, key] : [kind, key, v]); }
+  var later = null;   // what the text box showed last during the replay; drawn once, when play goes on
+  function endReplay() { rp = null; if (window.SND) SND.hush = false; app.classList.remove('loading'); var f = later; later = null; if (f) f(); }
+  // the next recorded step, if it is the one the story is asking for now
+  function replay(kind, key) {
+    if (!rp) return null;
+    var e = rp.log[rp.i];
+    if (!e || e[0] !== kind || (e[1] !== key && !(kind === 's' && rp.otherLang))) { endReplay(); return null; }
+    rp.i++; rec.log.push(e); if (rp.i >= rp.log.length) endReplay();
+    return { v: e[2] };
+  }
+  G.replaying = function () { return !!rp; };
+  // ask the player something once: from the recording, or live (and then recorded)
+  function act(kind, key, live) {
+    var r = replay(kind, key); if (r) return Promise.resolve(r.v === undefined ? null : r.v);
+    return live().then(function (v) { note(kind, key, v); return v; });
+  }
+  G.slot = function (i) { try { var s = JSON.parse(localStorage.getItem(slotKey(i)) || 'null'); return s && s.ep && s.base ? s : null; } catch (e) { return null; } };
+  G.slots = function () { var a = []; for (var i = 1; i <= SLOTS; i++) a.push(G.slot(i)); return a; };
+  G.writeSlot = function (i) {
+    if (!rec || !G.st || rp) return false;
+    var C = G.chapters.filter(function (c) { return c.id === G.st.chapter; })[0] || {};
+    try {
+      localStorage.setItem(slotKey(i), JSON.stringify({ ep: G.ep, ch: G.st.chapter, title: C.title || '', time: G.st.time, clues: G.st.clues.length, at: Date.now(), lang: G.lang, scene: rec.scene, base: rec.base, log: rec.log }));
+      return !!G.slot(i);
+    } catch (e) { return false; }
+  };
 
   // ---------------------------------------------------------------- render loop
   var last = 0;
@@ -143,7 +178,7 @@
     G.st.clues.forEach(function (id) {
       var C = G.CLUES[id]; if (!C) return;
       if (C.tl === false) return;
-      if (C.tl) { C.tl.forEach(function (e) { var mm = /^(\d+):(\d+)/.exec(e[0]); out.push({ min: (+mm[1]) * 60 + (+mm[2]), text: e[1], src: C.name }); }); return; }
+      var tl = typeof C.tl === 'function' ? C.tl() : C.tl; if (tl) { tl.forEach(function (e) { var mm = /^(\d+):(\d+)/.exec(e[0]); out.push({ min: (+mm[1]) * 60 + (+mm[2]), text: e[1], src: C.name }); }); return; }
       var txt = C.desc.replace(/\n/g, '。');
       txt.split(/。/).forEach(function (sen) {
         var re = /(\d{1,2})(?::(\d{2})|時(?:(\d{1,2})分|半)?)/g, mt, seen = {};
@@ -191,12 +226,13 @@
   G.songOff = function () { $('songbar').classList.add('hidden'); SND.song(false); };
 
   // ---------------------------------------------------------------- effects
-  G.wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
-  G.flash = function (purple) { var f = $('flash'); f.className = ''; void f.offsetWidth; f.className = 'go' + (purple ? ' purple' : ''); };
-  G.shake = function () { var s = $('stage'); s.classList.remove('shake'); void s.offsetWidth; s.classList.add('shake'); };
+  G.wait = function (ms) { return rp ? Promise.resolve() : new Promise(function (r) { setTimeout(r, ms); }); };
+  G.flash = function (purple) { if (rp) return; var f = $('flash'); f.className = ''; void f.offsetWidth; f.className = 'go' + (purple ? ' purple' : ''); };
+  G.shake = function () { if (rp) return; var s = $('stage'); s.classList.remove('shake'); void s.offsetWidth; s.classList.add('shake'); };
   G.staticFx = async function (ms, amt) { G.fx.static = amt || 1; SND.play('static'); await G.wait(ms || 400); G.fx.static = 0; };
-  G.toast = function (msg) { var t = $('toast'); t.textContent = T(msg); t.classList.remove('hidden'); t.style.animation = 'none'; void t.offsetWidth; t.style.animation = ''; clearTimeout(G._tt); G._tt = setTimeout(function () { t.classList.add('hidden'); }, 2300); };
+  G.toast = function (msg) { if (rp) return; var t = $('toast'); t.textContent = T(msg); t.classList.remove('hidden'); t.style.animation = 'none'; void t.offsetWidth; t.style.animation = ''; clearTimeout(G._tt); G._tt = setTimeout(function () { t.classList.add('hidden'); }, 2300); };
   G.caption = async function (main, sub, ms) {
+    if (rp) return;
     var c = $('caption'); c.innerHTML = (sub ? '<small>' + sub + '</small>' : '') + T(main); c.classList.remove('hidden');
     await G.wait(ms || 2200); c.classList.add('hidden');
   };
@@ -259,6 +295,7 @@
 
     var pt = toPixel(e), x = pt[0], y = pt[1];
     if (G.walkState && G.walkInputOn) { G._walkTap(x, y); return; }
+    if (mapTap && !$('choices').classList.contains('hidden')) { mapTap(x, y); return; }
     if (actionResolver && G.spots.length) {
       for (var i = G.spots.length - 1; i >= 0; i--) {
         var s = G.spots[i], q = s.r;
@@ -269,7 +306,7 @@
     }
     onAdvance(e);
   });
-  var actionResolver = null;
+  var actionResolver = null, mapTap = null;
   function emit(a) { if (actionResolver) { var r = actionResolver; actionResolver = null; r(a); } }
   G._emit = emit; G._waiting = function () { return !!actionResolver; };
   Array.prototype.forEach.call(document.querySelectorAll('#nav button'), function (b) {
@@ -327,19 +364,51 @@
     f.classList.toggle('phone', false);
     if (ch.face) ART.portraitTo(faceCx, ch.face, {}); else { faceCx.fillStyle = '#16161a'; faceCx.fillRect(0, 0, 32, 32); faceCx.fillStyle = '#4d4d56'; faceCx.font = '20px sans-serif'; faceCx.fillText('?', 10, 24); }
   }
+  // ---- lines read before. A line met for the first time stays for about half the time it takes to read it (so nobody who
+  // is reading ever waits, but tapping fast can't throw it away). A line read before, in any earlier play, can be skipped at once.
+  var readEp = null, readIds = {}, readAll = false, early = 0;
+  function readKey(ep) { return 'midnightcall.read.' + ep + '.v1'; }
+  function openRead(ep) {
+    readEp = ep; readIds = {}; readAll = false; var t = null;
+    try { t = localStorage.getItem(readKey(ep)); if (t === null && G.isCleared(ep)) localStorage.setItem(readKey(ep), t = '*'); } catch (e) { }   // finished in an older version, which kept no record
+    if (t === '*') readAll = true; else (t || '').split(' ').forEach(function (k) { if (k) readIds[k] = 1; });
+  }
+  G.isRead = function (id) { return readAll || !!readIds[id]; };
+  function markRead(id) { if (readAll || readIds[id] || !readEp) return; readIds[id] = 1; try { localStorage.setItem(readKey(readEp), Object.keys(readIds).join(' ')); } catch (e) { } }
+  function holdMs(tokens) {
+    var c = 0; tokens.forEach(function (t) { if (t.k !== 'em-open' && t.k !== 'em-close' && !/[\s。、…・─―「」『』（）【】〔〕！？.,!?()"'“”‘’:;\u2014-]/.test(t.c)) c++; });
+    return Math.round(Math.max(400, Math.min(3600, c * (G.lang === 'en' ? 26 : 62))));
+  }
   G.say = function (who, text, opt) {
     opt = opt || {};
-    hideChoices(); $('dialog').classList.remove('compact'); app.classList.add('talking');
+    var id = hash((who || '') + '|' + text);
     if (who && G.PEOPLE[who] && G.st && !(who in G.st.people)) G.st.people[who] = '';
+    if (rp) later = function () { $('dialog').classList.remove('compact'); app.classList.add('talking'); setFace(who, opt); $('line').innerHTML = html(parse(T(text)), 9999); };
+    if (replay('s', id)) return Promise.resolve();
+    hideChoices(); $('dialog').classList.remove('compact'); app.classList.add('talking');
     setFace(who, opt);
     if (opt.sfx) SND.play(opt.sfx);
     if (opt.shake) G.shake();
     if (opt.flash) G.flash(opt.flash === 'purple');
     var tokens = parse(T(text)), n = 0, line = $('line'), next = $('next'), step = G.lang === 'en' ? 2 : 1;
-    next.classList.remove('show'); line.innerHTML = '';
+    next.className = ''; next.textContent = '▼'; line.innerHTML = '';
     return new Promise(function (resolve) {
-      var done = false, timer = null;
-      function finish() { done = true; clearInterval(timer); line.innerHTML = html(tokens, tokens.length); next.classList.add('show'); }
+      var typed = false, timer = null, t0 = Date.now(), hold = G.isRead(id) ? 0 : holdMs(tokens), queued = false;
+      function left() { return hold - (Date.now() - t0); }
+      function ready() { return typed && left() <= 0; }
+      function arrow() { if (tapResolver !== tap || !ready()) return; next.textContent = '▼'; next.className = 'show'; if (queued) go(); }
+      function finish() { if (typed) return; typed = true; clearInterval(timer); line.innerHTML = html(tokens, tokens.length); if (ready()) arrow(); else setTimeout(arrow, Math.max(0, left()) + 5); }
+      function go() { tapResolver = null; next.className = ''; next.textContent = '▼'; SND.play('advance'); markRead(id); note('s', id); resolve(); }
+      function tap() {
+        SND.init();
+        if (ready()) { go(); return; }
+        if (!typed) { finish(); SND.play('skip'); if (ready()) return; }
+        else if (left() < 260) { queued = true; return; }   // a hair too early: go on by itself at the right moment
+        // first reading: a thin line fills up until the text can go on
+        if (next.className !== 'wait') { next.textContent = ''; next.className = 'wait'; next.style.setProperty('--hold', left() + 'ms'); }
+        if (++early === 6) G.toast('はじめてのせりふは、▼が出ると進みます');
+      }
+      tapResolver = tap;
       if (opt.instant) finish(); else {
         timer = setInterval(function () {
           n += step; line.innerHTML = html(tokens, n);
@@ -347,36 +416,44 @@
           if (n >= tokens.length) finish();
         }, G.speed);
       }
-      if (opt.noWait) { finish(); resolve(); return; }
-      tapResolver = function () {
-        SND.init();
-        if (!done) { finish(); SND.play('skip'); return; }
-        tapResolver = null; next.classList.remove('show'); SND.play('advance'); resolve();
-      };
     });
   };
   G.n = function (text, opt) { return G.say(null, text, opt); };
-  G.prompt = function (text) { app.classList.remove('talking'); $('dialog').classList.add('compact'); setFace(null); $('line').innerHTML = html(parse(T(text)), 9999); $('next').classList.remove('show'); };
+  G.prompt = function (text) { if (rp) { later = function () { G.prompt(text); }; return; } app.classList.remove('talking'); $('dialog').classList.add('compact'); setFace(null); $('line').innerHTML = html(parse(T(text)), 9999); $('next').className = ''; };
 
   // ---------------------------------------------------------------- choices
   function hideChoices() { $('choices').classList.add('hidden'); $('choices').innerHTML = ''; app.classList.remove('choosing'); $('stage').style.height = ''; $('stage').classList.remove('fit'); }
   G.hideChoices = hideChoices;
+  // buttons that have just appeared ignore taps for a moment: a finger still tapping through the text must not press one by accident
+  var GUARD = 380;
+  function openBox(row) { var box = $('choices'); box.innerHTML = ''; box.classList.remove('hidden'); app.classList.add('choosing'); var t0 = Date.now(); return { box: box, calm: function () { return Date.now() - t0 >= GUARD; } }; }
+  // half: two or more such options in a row stand side by side
   G.choose = function (opts, q) {
-    var box = $('choices'); box.innerHTML = ''; box.classList.remove('hidden'); app.classList.add('choosing');
-    if (q) { var d = document.createElement('div'); d.className = 'q'; d.textContent = T(q); box.appendChild(d); }
-    return new Promise(function (resolve) {
-      opts.forEach(function (o, i) {
-        if (typeof o === 'string') o = { text: o };
-        if (o.hidden) return;
-        var b = document.createElement('button'); b.innerHTML = esc(T(o.text)) + (o.tag ? '<span class="tag">' + esc(T(o.tag)) + '</span>' : '');
-        if (o.cls) b.className = o.cls;
-        if (o.off) b.disabled = true;
-        b.addEventListener('click', function () { SND.init(); SND.play('page'); hideChoices(); resolve(i); });
-        box.appendChild(b);
+    return act('c', opts.length, function () {
+      var P = openBox(), box = P.box, row = null;
+      if (q) { var d = document.createElement('div'); d.className = 'q'; d.textContent = T(q); box.appendChild(d); }
+      return new Promise(function (resolve) {
+        opts.forEach(function (o, i) {
+          if (typeof o === 'string') o = { text: o };
+          if (o.hidden) return;
+          var b = document.createElement('button'); b.innerHTML = esc(T(o.text)) + (o.tag ? '<span class="tag">' + esc(T(o.tag)) + '</span>' : '');
+          if (o.cls) b.className = o.cls;
+          if (o.off) b.disabled = true;
+          b.addEventListener('click', function () { if (!P.calm()) return; SND.init(); SND.play('page'); hideChoices(); resolve(i); });
+          if (o.half) { if (!row) { row = document.createElement('div'); row.className = 'row'; box.appendChild(row); } row.appendChild(b); } else { row = null; box.appendChild(b); }
+        });
+        revealChoices();
       });
-      revealChoices();
     });
   };
+  // the two helpers under every deduction: the notebook and a listener's postcard
+  function helpers() { return [{ text: '手帳を見る', cls: 'done', half: true }, { text: tf('ハガキ（残り{0}枚）', G.st.hints), cls: 'done', half: true }]; }
+  function helperRow(box, done) {
+    var row = document.createElement('div'); row.className = 'row';
+    helpers().forEach(function (h, i) { var b = document.createElement('button'); b.className = h.cls; b.textContent = T(h.text); b.onclick = function () { done(i ? { hint: true } : { note: true }); }; row.appendChild(b); });
+    box.appendChild(row);
+  }
+  async function helped(a) { if (a.note) { await G.notebook(); return true; } if (a.hint) { await G.useHint(); return true; } return false; }
   // keep every choice on screen: if the list runs past the bottom, first make the picture smaller
   // (never below 45% of its height), then scroll so that the last button is visible
   function fitStage() {
@@ -440,11 +517,16 @@
     return c;
   }
   // mode: view | pick. Returns clue id (pick) or null.
+  // multi: how many cards to choose together (returns a list)
   G.notebook = function (opts) {
     opts = opts || {};
+    return opts.free ? openNotebook(opts) : act('n', opts.mode || 'view', function () { return openNotebook(opts); });
+  };
+  function openNotebook(opts) {
     return new Promise(function (resolve) {
       modalResolve = resolve;
-      var pick = opts.mode === 'pick';
+      var pick = opts.mode === 'pick', t0 = Date.now(), chosen = [], join = null;
+      function calm() { return Date.now() - t0 >= GUARD; }
       openModal(pick ? (opts.title || 'つきつける手がかりを選ぶ') : '手帳', pick ? ['手がかり'] : ['手がかり', '時刻表', '人物'], function (body, tab) {
         if (!pick && tab === 1) { timelineTab(body); return; }
         if (tab === 0) {
@@ -454,7 +536,13 @@
           if (!list.length) { body.innerHTML += '<div class="empty-note">' + T('まだ何も記録していない') + '</div>'; }
           list.forEach(function (id) {
             var no = pick && opts.tried && opts.tried.indexOf(id) >= 0, c = clueCard(id, pick, no);
-            if (pick && !no) c.addEventListener('click', function () { SND.play('page'); closeModal(id); });
+            if (pick && opts.multi) c.addEventListener('click', function () {
+              if (!calm()) return; SND.play('page'); var at = chosen.indexOf(id);
+              if (at >= 0) chosen.splice(at, 1); else { if (chosen.length >= opts.multi) { var old = chosen.shift(); body.querySelector('[data-id="' + old + '"]').classList.remove('sel'); } chosen.push(id); }
+              c.classList.toggle('sel', chosen.indexOf(id) >= 0); join.disabled = chosen.length < opts.multi;
+            });
+            else if (pick && !no) c.addEventListener('click', function () { if (!calm()) return; SND.play('page'); closeModal(id); });
+            c.setAttribute('data-id', id);
             body.appendChild(c);
           });
           if (!pick) setTimeout(function () { G.st.newClues = {}; }, 50);
@@ -468,9 +556,12 @@
             c.appendChild(fc); c.appendChild(d); body.appendChild(c);
           });
         }
-      }, pick && opts.cancel !== false ? function (f) { var b = document.createElement('button'); b.className = 'btn'; b.textContent = T('やめる'); b.onclick = function () { closeModal(null); }; f.appendChild(b); } : null);
+      }, pick && opts.cancel !== false ? function (f) {
+        var b = document.createElement('button'); b.className = 'btn'; b.textContent = T('やめる'); b.onclick = function () { closeModal(null); }; f.appendChild(b);
+        if (opts.multi) { join = document.createElement('button'); join.className = 'btn main'; join.textContent = T('この二つを合わせる'); join.disabled = true; join.onclick = function () { closeModal(chosen.slice()); }; f.appendChild(join); }
+      } : null);
     });
-  };
+  }
   G.homeHint = function () {
     return new Promise(function (resolve) {
       modalResolve = resolve;
@@ -485,19 +576,46 @@
       }, function (f) { var b = document.createElement('button'); b.className = 'btn'; b.textContent = T('はじめる'); b.onclick = function () { SND.play('page'); closeModal(null); }; f.appendChild(b); });
     });
   };
-  G.listModal = function (title, items) {
+  G.listModal = function (title, items, last) { return act('l', items.length, function () { return openList(title, items, last); }); };
+  function openList(title, items, last) {
     return new Promise(function (resolve) {
-      modalResolve = resolve;
+      modalResolve = resolve; var t0 = Date.now();
       openModal(title, null, function (body) {
         items.forEach(function (it, i) {
           var c = document.createElement('div'); c.className = 'card pick';
           c.innerHTML = '<h4><span>' + esc(T(it.text)) + '</span><small>' + esc(T(it.tag || '')) + '</small></h4>' + (it.desc ? '<p>' + esc(T(it.desc)) + '</p>' : '');
-          c.addEventListener('click', function () { SND.play('page'); closeModal(i); });
+          c.addEventListener('click', function () { if (Date.now() - t0 < GUARD) return; if (it.off) return; SND.play('page'); closeModal(i); });
+          if (it.off) c.classList.add('tried');
           body.appendChild(c);
         });
+        if (last) { var d = document.createElement('div'); d.className = 'empty-note'; d.textContent = T(last); body.appendChild(d); }
       });
     });
+  }
+  // ---- the save button: three places the player fills by hand, besides the automatic save
+  function slotText(s) {
+    var ep = G.EPISODES.filter(function (e) { return e.id === s.ep; })[0], d = new Date(s.at), two = function (x) { return ('0' + x).slice(-2); };
+    return { text: ep ? ep.title : s.ep, tag: (d.getMonth() + 1) + '/' + d.getDate() + ' ' + two(d.getHours()) + ':' + two(d.getMinutes()), desc: tf('{0}　{1}　手がかり {2}', T(s.title), s.time, s.clues) };
+  }
+  G.saveMenu = function () {
+    if (!rec || rp || !G.st || app.classList.contains('title')) return;
+    var arm = 0;
+    openModal('セーブ', null, function (body) {
+      var top = document.createElement('div'); top.className = 'card'; top.innerHTML = '<p>' + esc(T('いまの場面を、そのまま残します。タイトルの「セーブから再開」で、ここにもどれます。')) + '</p>'; body.appendChild(top);
+      G.slots().forEach(function (s, k) {
+        var i = k + 1, t = s ? slotText(s) : null, c = document.createElement('div'); c.className = 'card pick slotcard';
+        function draw(ask) { c.innerHTML = '<h4><span>' + i + T('．') + esc(T(t ? t.text : '（空き）')) + '</span><small>' + esc(t ? t.tag : '') + '</small></h4><p>' + esc(ask ? T('もう一度タップすると、上書きします') : t ? t.desc : T('ここにセーブする')) + '</p>'; c.classList.toggle('sel', !!ask); }
+        draw(false);
+        c.onclick = function () {
+          if (s && arm !== i) { arm = i; Array.prototype.forEach.call(body.querySelectorAll('.slotcard'), function (o) { if (o !== c && o._draw) o._draw(false); }); draw(true); return; }
+          var ok = G.writeSlot(i); closeModal(null); if (ok) SND.play('clue'); G.toast(ok ? 'セーブしました' : 'セーブできませんでした。ブラウザの設定で、保存が止められているようです');
+        };
+        c._draw = draw; body.appendChild(c);
+      });
+      var nt = document.createElement('div'); nt.className = 'empty-note'; nt.textContent = T('章の始めと調査の途中は、これとは別に自動でもセーブされます。'); body.appendChild(nt);
+    });
   };
+  $('save-btn').addEventListener('click', function () { SND.init(); G.saveMenu(); });
   G.menu = function () {
     return new Promise(function (resolve) {
       modalResolve = resolve;
@@ -505,12 +623,13 @@
         var items = [
           { t: tf('音：{0}', T(SND.isOn() ? 'オン' : 'オフ')), f: function () { SND.setOn(!SND.isOn()); saveOpts(); closeModal(null); } },
           { t: tf('文字の速さ：{0}', T(G.speed > 30 ? 'ゆっくり' : G.speed < 20 ? 'はやい' : 'ふつう')), f: function () { G.speed = G.speed > 30 ? 12 : G.speed < 20 ? 28 : 42; saveOpts(); closeModal(null); } },
-          { t: '手帳を見る', f: function () { closeModal(null); G.notebook(); } },
+          { t: 'セーブする', f: function () { closeModal(null); G.saveMenu(); } },
+          { t: '手帳を見る', f: function () { closeModal(null); G.notebook({ free: true }); } },
           { t: G.lang === 'en' ? '言語：English' : '言語：日本語', f: function () { G.setLang(G.lang === 'en' ? 'ja' : 'en'); G.applyStatic(); closeModal(null); G.toast('言語を切り替えました'); } },
           { t: 'タイトルへ戻る（つづきから再開できます）', f: function () { closeModal(null); location.reload(); } }
         ];
         items.forEach(function (it) { var c = document.createElement('div'); c.className = 'card pick'; c.innerHTML = '<h4><span>' + esc(T(it.t)) + '</span></h4>'; c.onclick = it.f; body.appendChild(c); });
-        var info = document.createElement('div'); info.className = 'card'; info.innerHTML = T('<p>ミッドナイト・コール（第1〜5話・シーズン1）\n電波：推理を間違えると1本減り、0本で放送事故（その推理のやり直し）。推理をひとつ終えると、少し戻る。\n手帳の「時刻表」：手がかりに出てくる時刻を、早い順に見られます。\nハガキ：困ったときのヒント。1話に3枚。\nセーブ：章の始めと、調査の途中で自動。</p>'); body.appendChild(info);
+        var info = document.createElement('div'); info.className = 'card'; info.innerHTML = T('<p>ミッドナイト・コール（第1〜5話・シーズン1）\n電波：推理を間違えると1本減り、0本で放送事故（その推理のやり直し）。読まずに選んだ答えが違うと、2本減る。推理をひとつ終えると、少し戻る。\n手帳の「時刻表」：手がかりに出てくる時刻を、早い順に見られます。\nハガキ：困ったときのヒント。1話に3枚。\nセーブ：右上の「セーブ」で、好きな時に3つまで残せる。章の始めと調査の途中では、自動でも残る。どれもこの端末のこのブラウザの中だけに残り、サイトのデータを消すと消える。</p>'); body.appendChild(info);
         var about = document.createElement('div'); about.className = 'card about'; about.innerHTML = '<p>' + esc(G.copyright()) + '<br>' + esc(T('無断転載・再配布は禁止です。実況・スクリーンショットは歓迎します。')) + '</p>'; body.appendChild(about);
       });
     });
@@ -538,6 +657,15 @@
     if (line) await G.say('ruka', line);
     if (G.st.signal <= 0) throw new GameOver();
   };
+  // a wrong answer given faster than anyone could have read the clues is a wild guess: it costs one bar more, and Ruka says so.
+  // Nobody who stops to look is touched by this, and a quick right answer is always fine.
+  async function miss(line, quick) {
+    var wild = await act('q', '', function () { return Promise.resolve(quick ? 1 : 0); });
+    if (wild && G.st.signal > 1) G.st.signal--;
+    await G.damage(line);
+    if (wild) await G.say('ruka', '（……今のは、あてずっぽうだった。電波がよけいに乱れてしまう。手がかりを、ちゃんと読もう）', { label: '汐見ルカ（心の声）' });
+  }
+  function quickPick(t0, again) { return Date.now() - t0 < (again ? 1800 : 3000); }
   // run a deduction phase; on broadcast accident, restart it with full signal
   G.phase = async function (fn) {
     for (;;) {
@@ -570,94 +698,250 @@
     pick = pick.concat(pref.concat(others).filter(function (id) { return pick.indexOf(id) < 0; }).slice(0, Math.max(0, right.length + n - pick.length)));
     return have.filter(function (id) { return pick.indexOf(id) >= 0; });
   };
+  // the player closed the notebook to think: look around, ask for a postcard, or go back to the question
+  async function pause(prompt) {
+    for (;;) { G.prompt(prompt); var c = await G.choose([{ text: '答えを選ぶ' }].concat(helpers())); if (!c) return; await helped(c === 1 ? { note: true } : { hint: true }); }
+  }
   G.presentAsk = async function (prompt, ok, wrongLine) {
     var tried = [];
     for (;;) {
-      var id = await G.notebook({ mode: 'pick', prompt: prompt, only: G.shortlist(ok, prompt, 5), tried: tried });
-      if (!id) { await G.n(T(prompt) + T('\n（手帳から手がかりを選ぼう）')); continue; }
+      var t0 = Date.now(), id = await G.notebook({ mode: 'pick', prompt: prompt, only: G.shortlist(ok, prompt, 5), tried: tried });
+      if (!id) { await pause(prompt); continue; }
       if (ok.indexOf(id) >= 0) { SND.play('right'); return id; }
-      tried.push(id);
-      await G.damage(typeof wrongLine === 'function' ? wrongLine(id) : (wrongLine || 'それじゃない……。話が噛み合わない。'));
+      var qk = quickPick(t0, tried.length); tried.push(id);
+      await miss(typeof wrongLine === 'function' ? wrongLine(id) : (wrongLine || 'それじゃない……。話が噛み合わない。'), qk);
     }
   };
   G.askChoice = async function (q, options, okIndex, wrongLine) {
     var tried = {};
     for (;;) {
       G.prompt(q);
-      var c = await G.choose(options.map(function (o, i) { return tried[i] ? { text: o, cls: 'done', tag: 'ちがった', off: true } : o; }));
+      var t0 = Date.now(), c = await G.choose(options.map(function (o, i) { return tried[i] ? { text: o, cls: 'done', tag: 'ちがった', off: true } : o; }));
       if (Array.isArray(okIndex) ? okIndex.indexOf(c) >= 0 : c === okIndex) { SND.play('right'); return c; }
-      tried[c] = true;
-      await G.damage(wrongLine || '……違う。もう一度考えよう。');
+      var qk = Date.now() - t0 < 1500; tried[c] = true;
+      await miss(wrongLine || '……違う。もう一度考えよう。', qk);
     }
   };
   // testimony battle. cfg: {who, lines:[{key,text}], pairs:{key:{ok:[ids], soft:{id:reply}, run}}, need:[keys], wrong:fn}
   // soft: a sensible clue that isn't enough yet. The witness answers it, and no signal is lost.
+  // lead, ask, attack, broken: other words for a round that is not a testimony. A line may have its own speaker (who).
   G.testimony = async function (cfg) {
     var broken = {}, tried = {};
     for (;;) {
       if (cfg.need.every(function (k) { return broken[k]; })) return;
-      G.prompt(tf('【{0}】\n矛盾している証言を選び、手がかりをつきつけよう。', T(cfg.title)));
+      G.prompt(cfg.lead || tf('【{0}】\n矛盾している証言を選び、手がかりをつきつけよう。', T(cfg.title)));
       var opts = cfg.lines.map(function (l) { return { text: l.text, cls: broken[l.key] ? 'broken' : '' }; });
-      opts.push({ text: '手帳を見る', cls: 'done' });
-      var i = await G.choose(opts);
-      if (i === cfg.lines.length) { await G.notebook(); continue; }
+      var i = await G.choose(opts.concat(helpers()));
+      if (i >= cfg.lines.length) { await helped(i === cfg.lines.length ? { note: true } : { hint: true }); continue; }
       var L = cfg.lines[i];
-      if (broken[L.key]) { await G.n('この証言の嘘は、もう崩した。'); continue; }
-      await G.say(cfg.who, L.text);
-      var c = await G.choose(['つきつける', 'ほかの証言を見る']);
+      if (broken[L.key]) { await G.n(cfg.broken || 'この証言の嘘は、もう崩した。'); continue; }
+      await G.say(L.who || cfg.who, L.text);
+      var c = await G.choose([cfg.attack || 'つきつける', cfg.back || 'ほかの証言を見る']);
       if (c === 1) continue;
       var allOk = []; Object.keys(cfg.pairs).forEach(function (k) { if (!broken[k]) cfg.pairs[k].ok.filter(G.hasClue).slice(0, 2).forEach(function (x) { if (allOk.indexOf(x) < 0) allOk.push(x); }); });
       var nRight = allOk.length;   // at most two answers per statement, so the list stays short
-      var id = await G.notebook({ mode: 'pick', prompt: tf('「{0}」\nこの証言とぶつかる手がかりは？', T(L.text)), only: G.shortlist(allOk, cfg.title, Math.min(6, Math.max(5, nRight + 2))), tried: tried[L.key] });
+      var t0 = Date.now(), id = await G.notebook({ mode: 'pick', prompt: tf(cfg.ask || '「{0}」\nこの証言とぶつかる手がかりは？', T(L.text)), only: G.shortlist(allOk, cfg.title, Math.min(6, Math.max(5, nRight + 2))), tried: tried[L.key] });
       if (!id) continue;
       var P = cfg.pairs[L.key];
       if (P && P.ok.indexOf(id) >= 0) { var r = await P.run(id); if (r !== false) { SND.play('right'); G.flash(); broken[L.key] = true; } }
       else {
-        (tried[L.key] = tried[L.key] || []).push(id);
-        if (P && P.soft && P.soft[id]) { await G.say(cfg.who, P.soft[id]); await G.say('ruka', '（……惜しい。目のつけどころは悪くない。でも、これだけでは崩せない）', { label: '汐見ルカ（心の声）' }); }
-        else await G.damage(cfg.wrong ? cfg.wrong(L.key, id) : null);
+        var qk = quickPick(t0, tried[L.key]); (tried[L.key] = tried[L.key] || []).push(id);
+        if (P && P.soft && P.soft[id]) { await G.say(L.who || cfg.who, P.soft[id]); await G.say('ruka', '（……惜しい。目のつけどころは悪くない。でも、これだけでは崩せない）', { label: '汐見ルカ（心の声）' }); }
+        else await miss(cfg.wrong ? cfg.wrong(L.key, id) : null, qk);
       }
     }
   };
   // final script builder. slots: [{label, kind:'person'|'choice'|'clue', options, ok:[...]}]
   G.scriptBuilder = async function (title, slots) {
-    var vals = slots.map(function () { return null; }), wrongIdx = -1;
+    var vals = slots.map(function () { return null; }), wrongIdx = -1, fails = 0;
     for (;;) {
       G.prompt(tf('【{0}】\n空欄をすべて埋めて、放送しよう。', T(title)));
-      var box = $('choices'); box.innerHTML = ''; box.classList.remove('hidden'); app.classList.add('choosing');
-      var res = await new Promise(function (resolve) {
-        slots.forEach(function (s, i) {
-          var b = document.createElement('button'); b.className = 'slot' + (vals[i] === null ? ' empty' : '') + (i === wrongIdx ? ' wrong' : '');
-          var shown = T(vals[i] === null ? '（タップして選ぶ）' : (s.kind === 'clue' ? G.CLUES[vals[i]].name : s.options[vals[i]]));
-          b.innerHTML = '<span class="lbl">' + (i + 1) + T('．') + esc(T(s.label)) + '</span><span class="val">' + esc(shown) + '</span>';
-          b.onclick = function () { resolve({ slot: i }); }; box.appendChild(b);
+      var res = await act('b', title, function () {
+        var P = openBox(), box = P.box;
+        return new Promise(function (resolve) {
+          function done(v) { if (!P.calm()) return; hideChoices(); resolve(v); }
+          slots.forEach(function (s, i) {
+            var b = document.createElement('button'); b.className = 'slot' + (vals[i] === null ? ' empty' : '') + (i === wrongIdx ? ' wrong' : '');
+            var shown = T(vals[i] === null ? '（タップして選ぶ）' : (s.kind === 'clue' ? G.CLUES[vals[i]].name : s.options[vals[i]]));
+            b.innerHTML = '<span class="lbl">' + (i + 1) + T('．') + esc(T(s.label)) + '</span><span class="val">' + esc(shown) + '</span>';
+            b.onclick = function () { done({ slot: i }); }; box.appendChild(b);
+          });
+          goButton(box, 'この台本で放送する', vals.every(function (v) { return v !== null; }), '空欄が残っている', function () { done({ go: true }); });
+          helperRow(box, done); revealChoices();
         });
-        var go = document.createElement('button'); go.textContent = T('この台本で放送する'); go.style.textAlign = 'center';
-        if (vals.some(function (v) { return v === null; })) { go.className = 'done'; go.onclick = function () { G.toast('空欄が残っている'); }; }
-        else go.onclick = function () { resolve({ go: true }); };
-        box.appendChild(go);
-        var nb = document.createElement('button'); nb.textContent = T('手帳を見る'); nb.className = 'done'; nb.style.textAlign = 'center';
-        nb.onclick = function () { resolve({ note: true }); }; box.appendChild(nb); revealChoices();
       });
-      hideChoices();
-      if (res.note) { await G.notebook(); continue; }
+      if (await helped(res)) continue;
       if (res.slot !== undefined) {
         var s = slots[res.slot], v = null;
         if (s.kind === 'clue') {
           var others = []; slots.forEach(function (o) { if (o !== s && o.kind === 'clue') others = others.concat(o.ok); });
-          v = await G.notebook({ mode: 'pick', title: s.label, prompt: s.label, only: G.shortlist(s.ok, title + s.label, 5, others) });
+          v = await G.notebook({ mode: 'pick', title: s.label, prompt: s.label, only: G.shortlist(s.ok, title + s.label, 6, others) });
         }
         else v = await G.listModal(s.label, s.options.map(function (o) { return { text: o }; }));
         if (v !== null && v !== undefined) { vals[res.slot] = v; if (wrongIdx === res.slot) wrongIdx = -1; }
         continue;
       }
       if (res.go) {
-        var bad = -1;
-        for (var k = 0; k < slots.length; k++) if (slots[k].ok.indexOf(vals[k]) < 0) { bad = k; break; }
-        if (bad < 0) { SND.play('right'); return vals; }
-        wrongIdx = bad;
-        await G.damage(tf('……待って。「{0}」のところで、話が噛み合わなくなる。', T(slots[bad].label)));
+        var bad = []; slots.forEach(function (o, k) { if (o.ok.indexOf(vals[k]) < 0) bad.push(k); });
+        if (!bad.length) { SND.play('right'); return vals; }
+        // the first time only how much of it holds together; after that, where it breaks
+        if (++fails === 1 && bad.length < slots.length) { await G.damage(tf('……待って。話が噛み合わないところが、{0}つある。', bad.length)); continue; }
+        wrongIdx = bad[0];
+        await G.damage(tf('……待って。「{0}」のところで、話が噛み合わなくなる。', T(slots[bad[0]].label)));
       }
+    }
+  };
+  function goButton(box, text, ready, why, fn) {
+    var go = document.createElement('button'); go.textContent = T(text); go.className = ready ? 'go' : 'go done';
+    go.onclick = function () { if (go.classList.contains('done')) G.toast(why); else fn(); }; box.appendChild(go); return go;
+  }
+
+  // ---------------------------------------------------------------- one way of thinking per episode
+  // Every puzzle below: what is tapped inside it is recorded too (so a save keeps a half-filled sheet), a wrong answer costs one bar
+  // and says in words what does not fit, and the sheet keeps what was filled in, even after a broadcast accident.
+  var sheets = {};
+  function sheet(title, make) { var k = G.ep + ':' + title; return sheets[k] || (sheets[k] = make()); }
+  async function fill(kind, title, apply, live) { for (;;) { var r = replay(kind, title); if (!r) break; if (r.v.t === undefined) return r.v; apply(r.v.t); } var v = await live(); note(kind, title, v); return v; }
+
+  // ep1: a table. rows: [{name, ans:[1,0,..], wrong}], cols: [text]. 1 = ○, 0 = ×
+  G.grid = async function (cfg) {
+    var S = sheet(cfg.title, function () { return { v: cfg.rows.map(function () { return cfg.cols.map(function () { return -1; }); }), fails: 0, mark: null }; }), MARK = { '-1': '－', '1': '○', '0': '×' };
+    function apply(t) { S.v[t[0]][t[1]] = t[2]; if (S.mark && S.mark[0] === t[0] && S.mark[1] === t[1]) S.mark = null; }
+    for (;;) {
+      G.prompt(cfg.lead);
+      var a = await fill('g', cfg.title, apply, function () {
+        var P = openBox(), box = P.box, tb = document.createElement('div'), go = null; tb.className = 'grid'; tb.style.gridTemplateColumns = '5.2em repeat(' + cfg.cols.length + ', 1fr)';
+        function full() { return S.v.every(function (r) { return r.every(function (x) { return x >= 0; }); }); }
+        return new Promise(function (resolve) {
+          function done(v) { if (!P.calm()) return; hideChoices(); resolve(v); }
+          function cell(txt, cls) { var d = document.createElement('div'); d.className = cls; d.textContent = T(txt); tb.appendChild(d); }
+          cell('', 'h'); cfg.cols.forEach(function (c) { cell(c, 'h'); });
+          cfg.rows.forEach(function (R, r) {
+            cell(R.name, 'n');
+            cfg.cols.forEach(function (c, k) {
+              var b = document.createElement('button'); b.setAttribute('aria-label', T(R.name) + ' ' + T(c));
+              function draw() { b.textContent = MARK[S.v[r][k]]; b.className = 'cell' + (S.v[r][k] < 0 ? ' empty' : '') + (S.mark && S.mark[0] === r && S.mark[1] === k ? ' wrong' : ''); }
+              draw(); b.onclick = function () { if (!P.calm()) return; SND.play('page'); var t = [r, k, S.v[r][k] === 1 ? 0 : 1]; apply(t); note('g', cfg.title, { t: t }); draw(); go.classList.toggle('done', !full()); };
+              tb.appendChild(b);
+            });
+          });
+          box.appendChild(tb); go = goButton(box, cfg.go || 'この表で考える', full(), 'まだ埋まっていないところがある', function () { done({ go: true }); });
+          helperRow(box, done); revealChoices();
+        });
+      });
+      if (await helped(a)) continue;
+      var bad = null; cfg.rows.forEach(function (R, r) { R.ans.forEach(function (x, k) { if (!bad && S.v[r][k] !== x) bad = [r, k]; }); });
+      if (!bad) { SND.play('right'); return; }
+      if (++S.fails >= 3) S.mark = bad;
+      await G.damage(cfg.rows[bad[0]].wrong);
+    }
+  };
+
+  // ep2: put what happened in order. items: [{id, text}], one of them (decoy) did not happen. rules: [[first, then, line]]
+  G.order = async function (cfg) {
+    var S = sheet(cfg.title, function () { return { q: [] }; }), need = cfg.items.length - 1;
+    function apply(id) { var at = S.q.indexOf(id); if (at >= 0) S.q.splice(at, 1); else if (S.q.length < need) S.q.push(id); }
+    for (;;) {
+      G.prompt(cfg.lead);
+      var a = await fill('o', cfg.title, apply, function () {
+        var P = openBox(), box = P.box, go = null, all = [];
+        return new Promise(function (resolve) {
+          function done(v) { if (!P.calm()) return; hideChoices(); resolve(v); }
+          function draw() { all.forEach(function (x) { var at = S.q.indexOf(x.id); x.b.className = 'ord' + (at >= 0 ? ' sel' : ''); x.b.firstChild.textContent = at >= 0 ? at + 1 : '・'; }); if (go) go.classList.toggle('done', S.q.length < need); }
+          cfg.items.forEach(function (it) {
+            var b = document.createElement('button'); b.innerHTML = '<b></b><span>' + esc(T(it.text)) + '</span>'; all.push({ id: it.id, b: b });
+            b.onclick = function () { if (!P.calm()) return; if (S.q.indexOf(it.id) < 0 && S.q.length >= need) { G.toast('もう選び終えている。外すには、もう一度タップ'); return; } SND.play('page'); apply(it.id); note('o', cfg.title, { t: it.id }); draw(); };
+            box.appendChild(b);
+          });
+          go = goButton(box, cfg.go || 'この順番で話す', false, tf('{0}つ選んで、順番をつけよう', need), function () { done({ go: true }); }); draw();
+          helperRow(box, done); revealChoices();
+        });
+      });
+      if (await helped(a)) continue;
+      if (S.q.indexOf(cfg.decoy) >= 0) { await G.damage(cfg.decoyLine); continue; }
+      var br = cfg.rules.filter(function (r) { return S.q.indexOf(r[0]) > S.q.indexOf(r[1]); })[0];
+      if (!br) { SND.play('right'); return; }
+      await G.damage(br[2]);
+    }
+  };
+
+  // ep3: two clues that prove something only together. One comes from a, the other from b. half: {id: line} for a near miss
+  G.pairAsk = async function (prompt, cfg) {
+    var fails = 0;
+    for (;;) {
+      var t0 = Date.now(), v = await G.notebook({ mode: 'pick', multi: 2, title: '二つを合わせる', prompt: prompt, only: G.shortlist(cfg.a.concat(cfg.b), prompt, 7, Object.keys(cfg.half || {})) });
+      if (!v) { await pause(prompt); continue; }
+      function hit(list) { return v.filter(function (x) { return list.indexOf(x) >= 0; }); }
+      var ha = hit(cfg.a), hb = hit(cfg.b);
+      if (ha.length && hb.length) { SND.play('right'); return [ha[0], hb[0]]; }
+      var qk = quickPick(t0, fails); fails++;
+      var other = v.filter(function (x) { return cfg.a.indexOf(x) < 0 && cfg.b.indexOf(x) < 0; }), sp = other.filter(function (x) { return cfg.half && cfg.half[x]; })[0];
+      if (!ha.length && !hb.length && !(sp && fails > 1)) await miss(cfg.wrong, qk);
+      else await miss(sp ? cfg.half[sp] : (cfg.same || '……片方は合っている。でも、これだけではまだ足りない。'), qk);
+    }
+  };
+
+  // ep4: where was the car at each time? Tap a time, then a place on the map. places: [{id, name, x, y}], slots: [{label, ok:[ids], wrong}]
+  G.route = async function (cfg) {
+    var S = sheet(cfg.title, function () { return { v: cfg.slots.map(function () { return null; }), at: 0 }; });
+    function apply(t) { S.v[t[0]] = t[1]; var nx = S.v.indexOf(null); S.at = nx >= 0 ? nx : t[0]; }
+    function map() { G.patchScene({ places: cfg.places.map(function (p) { return { id: p.id, x: p.x, y: p.y, n: S.v.map(function (v, i) { return v === p.id ? i + 1 : 0; }).filter(Boolean).join('') }; }) }); }
+    for (;;) {
+      G.setScene(cfg.scene, {}); map(); G.prompt(cfg.lead);
+      var a = await fill('r', cfg.title, apply, function () {
+        var P = openBox(), box = P.box, go = null, sl = [];
+        return new Promise(function (resolve) {
+          function done(v) { if (!P.calm()) return; mapTap = null; hideChoices(); resolve(v); }
+          function draw() { sl.forEach(function (b, i) { b.className = 'slot rt' + (S.v[i] === null ? ' empty' : '') + (i === S.at ? ' sel' : ''); b.lastChild.textContent = S.v[i] === null ? '？' : T(cfg.places.filter(function (p) { return p.id === S.v[i]; })[0].name); }); if (go) go.classList.toggle('done', S.v.indexOf(null) >= 0); map(); }
+          function put(id) { if (!P.calm()) return; SND.play('page'); var t = [S.at, id]; apply(t); note('r', cfg.title, { t: t }); draw(); }
+          cfg.slots.forEach(function (s, i) { var b = document.createElement('button'); b.innerHTML = '<span class="lbl">' + (i + 1) + T('．') + esc(T(s.label)) + '</span><span class="val"></span>'; b.onclick = function () { if (!P.calm()) return; SND.play('page'); S.at = i; draw(); }; sl.push(b); box.appendChild(b); });
+          var row = document.createElement('div'); row.className = 'row places';
+          cfg.places.forEach(function (p) { var b = document.createElement('button'); b.innerHTML = '<b>' + p.id + '</b>' + esc(T(p.short || p.name)); b.onclick = function () { put(p.id); }; row.appendChild(b); }); box.appendChild(row);
+          mapTap = function (x, y) { var best = null, bd = 16; cfg.places.forEach(function (p) { var d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = p; } }); if (best) put(best.id); };
+          go = goButton(box, cfg.go || 'この道すじで話す', false, 'まだ場所を決めていない時刻がある', function () { done({ go: true }); }); draw();
+          helperRow(box, done); revealChoices();
+        });
+      });
+      if (await helped(a)) continue;
+      var bad = -1; cfg.slots.forEach(function (s, i) { if (bad < 0 && s.ok.indexOf(S.v[i]) < 0) bad = i; });
+      if (bad < 0) { SND.play('right'); return; }
+      S.at = bad; await G.damage(cfg.slots[bad].wrong);
+    }
+  };
+
+  // ep5: correct an article. parts: strings, or {id, text}. fixes: {id: {ok, to, soft, wrong, line}}, keep: {id: line said when a true phrase is doubted}
+  G.proof = async function (cfg) {
+    var S = sheet(cfg.title, function () { return { fixed: {}, tried: {}, left: 0 }; }), pool = [];
+    Object.keys(cfg.fixes).forEach(function (k) { cfg.fixes[k].ok.concat(Object.keys(cfg.fixes[k].soft || {})).forEach(function (c) { if (pool.indexOf(c) < 0) pool.push(c); }); });
+    for (;;) {
+      G.prompt(cfg.lead);
+      var a = await act('p', cfg.title, function () {
+        var P = openBox(), box = P.box, tx = document.createElement('div'); tx.className = 'proof';
+        return new Promise(function (resolve) {
+          function done(v) { if (!P.calm()) return; hideChoices(); resolve(v); }
+          cfg.parts.forEach(function (p) {
+            if (typeof p === 'string') { tx.appendChild(document.createTextNode(T(p))); return; }
+            var b = document.createElement('button'), F = S.fixed[p.id]; b.className = 'ph' + (F ? ' fixed' : '');
+            b.innerHTML = F ? '<s>' + esc(T(p.text)) + '</s><i>' + esc(T(cfg.fixes[p.id].to)) + '</i>' : esc(T(p.text));
+            b.setAttribute('data-ph', p.id); b.onclick = function () { done({ ph: p.id }); }; tx.appendChild(b);
+          });
+          box.appendChild(tx); goButton(box, '直し終えた', true, '', function () { done({ go: true }); });
+          helperRow(box, done); revealChoices();
+        });
+      });
+      if (await helped(a)) continue;
+      if (a.go) {
+        if (Object.keys(cfg.fixes).every(function (k) { return S.fixed[k]; })) { SND.play('right'); return; }
+        S.left++; await G.damage(S.left < 3 ? cfg.missing : cfg.fixes[Object.keys(cfg.fixes).filter(function (k) { return !S.fixed[k]; })[0]].nudge); continue;
+      }
+      if (S.fixed[a.ph]) { await G.n('ここは、もう直した。'); continue; }
+      var part = cfg.parts.filter(function (p) { return p.id === a.ph; })[0], F = cfg.fixes[a.ph], tr = S.tried[a.ph] = S.tried[a.ph] || [];
+      var t0 = Date.now(), id = await G.notebook({ mode: 'pick', title: '記事を直す', prompt: tf('「{0}」\nここは事実とちがう。そう言える手がかりは？', T(part.text)), only: G.shortlist(pool, cfg.title, 7), tried: tr });
+      if (!id) continue;
+      if (F && F.ok.indexOf(id) >= 0) { S.fixed[a.ph] = 1; SND.play('right'); G.flash(); for (var q = 0; q < F.line.length; q++) await G.say('ruka', F.line[q], cfg.voice); continue; }
+      var qk = quickPick(t0, tr.length); tr.push(id);
+      if (F && F.soft && F.soft[id]) { await G.say('ruka', F.soft[id], { label: '汐見ルカ（心の声）' }); continue; }
+      await miss(F ? F.wrong : cfg.keep[a.ph], qk);
     }
   };
 
@@ -682,7 +966,9 @@
         $('nav-deduce').classList.toggle('attn', !!(cfg.deduceReady && cfg.deduceReady()));
         G.saveMid();
         G.prompt(tf('〔{0}〕\n画面をタップして調べよう。', T(L.name)));
-        var a = await new Promise(function (r) { actionResolver = r; });
+        var a, spots = G.spots, ra = await act('x', loc, function () { return new Promise(function (r) { actionResolver = r; }).then(function (v) { return v.type === 'spot' ? { type: 'spot', id: v.spot.id } : { type: v.type }; }); });
+        a = { type: ra.type, spot: ra.type === 'spot' ? spots.filter(function (s) { return s.id === ra.id; })[0] : null };
+        if (a.type === 'spot' && !a.spot) continue;   // recorded in an older version, where this place was different
         if (a.type === 'spot') {
           var key = G.scene + ':' + a.spot.id; var first = !G.seen[key]; G.seen[key] = true;
           await a.spot.run(first);
@@ -739,9 +1025,17 @@
           $('nav-deduce').classList.toggle('attn', !!(cfg.deduceReady && cfg.deduceReady()));
         }
         G.prompt(cfg.prompt);
-        G.walkInputOn = true;
-        await new Promise(function (r) { st.onArrive = r; });
-        var a = st.queued; st.queued = null; st.hold = 0;
+        var a = null, rw = replay('w', cfg.scene);
+        if (rw) {
+          a = rw.v.nav ? { type: 'nav', nav: rw.v.nav } : { type: 'spot', spot: st.spots.filter(function (s) { return s.id === rw.v.id; })[0] };
+          if (a.type === 'spot' && !a.spot) continue;
+          if (a.spot) { st.rx = st.target = a.spot.x; st.camX = Math.max(0, Math.min(st.worldW - 160, st.rx - 80)); }
+        } else {
+          G.walkInputOn = true;
+          await new Promise(function (r) { st.onArrive = r; });
+          a = st.queued; st.queued = null; st.hold = 0;
+          if (a && a.type === 'spot') note('w', cfg.scene, { id: a.spot.id }); else if (a && a.type === 'nav') note('w', cfg.scene, { nav: a.nav });
+        }
         if (a && a.type === 'nav') {
           G.walkInputOn = false;
           if (a.nav === 'note') await G.notebook();
@@ -776,7 +1070,7 @@
     }
     $('hud-title').textContent = T('ミッドナイト・コール');
     $('modal-close').textContent = T('とじる');
-    $('menu-btn').setAttribute('aria-label', T('メニュー'));
+    $('menu-btn').setAttribute('aria-label', T('メニュー')); $('save-btn').textContent = T('セーブ');
   };
   // copyright holder: change in this one place
   G.COPYRIGHT_HOLDER = 'Team Nishitsuji';
@@ -827,6 +1121,16 @@
       };
       m.appendChild(b);
     });
+    if (G.slots().some(Boolean)) {
+      var lb = document.createElement('button'); lb.id = 'load-btn'; lb.innerHTML = esc(T('セーブから再開')) + '<small>' + esc(T('自分でセーブした場面にもどる')) + '</small>';
+      lb.onclick = async function () {
+        m.style.display = 'none'; var all = G.slots();
+        var c = await G.listModal('セーブから再開', all.map(function (s, i) { var t = s ? slotText(s) : null; return { text: (i + 1) + T('．') + T(t ? t.text : '（空き）'), tag: t ? t.tag : '', desc: t ? t.desc : '', off: !s }; }), 'ここから始めると、その話の「つづきから」も、この場面からになります。');
+        m.style.display = ''; var s = c === null || c === undefined ? null : all[c]; if (!s) return;
+        var ep = G.EPISODES.filter(function (e) { return e.id === s.ep; })[0]; if (ep) start(ep, JSON.parse(s.base), s);
+      };
+      m.insertBefore(lb, lg.nextSibling);
+    }
     var nt = document.createElement('div'); nt.className = 'note'; nt.innerHTML = T('タップで文章を送ります。音が出ます。<br>遊ぶ時間のめやす：第1話 約30〜35分／第2〜5話 約20〜25分'); m.appendChild(nt);
     var cr = document.createElement('div'); cr.className = 'copyright'; cr.textContent = G.copyright(); m.appendChild(cr);
     app.appendChild(m);
@@ -838,11 +1142,12 @@
       m.style.display = 'none';
       G.homeHint().then(function () { m.style.display = ''; });
     }
-    function start(ep, st) {
-      SND.init(); SND.ambient(true); m.remove(); app.classList.remove('title');
+    function start(ep, st, log) {
+      openRead(ep.id); SND.init(); SND.ambient(true); m.remove(); app.classList.remove('title');
       G.ep = ep.id; G.chapters = ep.chapters; G.CHARS = ep.chars; G.PEOPLE = ep.people; G.CLUES = ep.clues;
+      if (log && log.scene && log.scene[0] !== 'title') G.setScene(log.scene[0], log.scene[1]); else G.setScene('black', {});
       G.st = st; G.seen = st.seen || (st.seen = {}); G.drawSignal(); G.setTime(st.time || ep.startTime || '23:30'); G.setOnAir(!!st.onAir);
-      G.run(st.chapter);
+      G.run(st.chapter, log);
     }
   };
   // the result page at the end of every episode
@@ -855,13 +1160,18 @@
     await G.choose(['タイトルへ戻る']);
     location.reload();
   };
-  G.run = async function (fromId) {
+  // the picture left over from the chapter before, without its people and other live parts
+  function plain(o) { var r = {}; for (var k in o) if (/^(string|number|boolean)$/.test(typeof o[k])) r[k] = o[k]; return r; }
+  G.run = async function (fromId, log) {
     var idx = 0;
     if (fromId) G.chapters.forEach(function (c, i) { if (c.id === fromId) idx = i; });
     for (var i = idx; i < G.chapters.length; i++) {
       var C = G.chapters[i];
       if (G.st.chapter !== C.id) { G.st.mid = null; }
       G.st.chapter = C.id; G.save();
+      rec = { base: JSON.stringify(G.st), log: [], scene: [G.scene, plain(G.sceneState)] }; if (rp) endReplay();
+      if (log && log.log && log.log.length) { rp = { log: log.log, i: 0, otherLang: log.lang !== G.lang }; SND.hush = true; app.classList.add('loading'); }
+      log = null;
       if (C.id === 'end') G.markCleared(G.ep);
       G.setTitle(C.title || 'ミッドナイト・コール');
       await C.fn();

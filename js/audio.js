@@ -78,7 +78,7 @@
     if (!ctx) return;
     try { var pr = root.document.hidden ? ctx.suspend() : ctx.resume(); if (pr && pr.catch) pr.catch(function () { }); } catch (e) { }
   });
-  function play(name) { if (!ctx || !on) return; try { SFX[name] && SFX[name](); } catch (e) { } }
+  function play(name) { if (!ctx || !on || root.SND.hush) return; try { SFX[name] && SFX[name](); } catch (e) { } }
 
   // waves: slowly breathing brown noise. 'out' = loud surf (outdoors), 'in' = faint through the walls
   var waveLevel = 'in';

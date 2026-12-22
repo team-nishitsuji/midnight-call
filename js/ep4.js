@@ -23,7 +23,7 @@
     e4_slip: { name: 'ルカの読み間違い', cat: '記録', desc: '24:22、ルカは放送でペンネーム「峠の狸」さんを「峠の猫」さんと読み間違え、すぐに言い直した。', tl: [['24:22', 'ルカがペンネームを読み間違える（放送）']] },
     e4_body: { name: '船長の遺体', cat: '物', desc: '小屋の床。頭を殴られている。小屋のストーブはまだ温かかった。', tl: false },
     e4_cups: { name: '二つの湯のみ', cat: '物', desc: '机に湯のみが二つ。船長は誰かを小屋に入れ、お茶を出していた。', tl: false },
-    e4_tape: { name: '船長のカセット', cat: '記録', desc: '船長は毎週、番組をカセットに録っていた。24:26に戸を叩く音と、船長の「来たか。上がれ」。24:31に何かが倒れる音。テープは片面45分で、24:45に止まっていた。', tl: [['24:26', 'テープ：小屋の戸を叩く音'], ['24:31', 'テープ：何かが倒れる音'], ['24:45', 'テープの片面が終わる']] },
+    e4_tape: { name: '船長のカセット', cat: '記録', desc: '船長は毎週、番組をカセットに録っていた。24:26に戸を叩く音と、船長の「来たか。上がれ」。24:31に何かが倒れる音。テープは片面45分で、24:45に止まっていた。', tl: function () { return G.st.clueText.e4_tape === TAPE0 ? [] : [['24:26', 'テープ：小屋の戸を叩く音'], ['24:31', 'テープ：何かが倒れる音'], ['24:45', 'テープの片面が終わる']]; } },
     e4_chain: { name: 'チェーンのタイヤ跡', cat: '物', desc: '小屋の前の砂利に、タイヤ跡。雪道用のチェーンを巻いた車のものだ。', tl: false },
     e4_snow: { name: '雪の道', cat: '証言', desc: '今夜、雪が残っているのは霧見峠への山道だけ。港や岬の道に、チェーンはいらない（鷺沼の話）。', tl: false },
     e4_map: { name: '受信エリア図', cat: '物', desc: '灯台FMの電波が届く範囲の図。霧見峠は山の陰で、電波が届かない（古賀の話）。', tl: false },
@@ -31,9 +31,12 @@
     e4_register: { name: 'レジの記録', cat: '記録', desc: 'ドライブインのレジ。24:00から25:12まで、売り上げが一つもない。25:12に缶コーヒー1本。', tl: [['25:12', 'ドライブイン：今夜最初の売り上げ']] },
     e4_mashiba: { name: '真柴の証言', cat: '証言', desc: '25:10に店に着くと、店は真っ暗だった。井関が下の道から車で上がってきた。車のボンネットは温かかった。', tl: [['25:10', '真柴が店に着く。井関が下の道から車で戻る']] },
     e4_vanchain: { name: '井関の車', cat: '物', desc: '店の前の井関のワゴン車。タイヤにチェーンが巻いてあり、すきまに岬の白い貝殻の砂が詰まっている。', tl: false },
+    e4_truck: { name: '真柴のトラック', cat: '証言', desc: '雪の峠を越える大型トラック。タイヤにはチェーン。岬の小道は狭くて、大型は入れない（ヤスさんの話）。', tl: false },
     e4_claim: { name: '井関の話', cat: '証言', desc: '「24時から、ずっと店にいた。ラジオでミッドナイト・コールを聴いてた。ルカさん、24時22分に名前を読み間違えたろう」', tl: false },
     e4_note: { name: '船長の手帳', cat: '物', desc: '最後のページ。「1月22日。土曜、井関に話す。そのあとルカさんに。もう隠さない」。前のページが一枚、破り取られている。', tl: false }
   };
+
+  var TAPE0 = '船長は毎週、番組をカセットに録っていた。ルカの読み間違いの4分後に、戸を叩く音と、船長の「来たか。上がれ」。それから5分後に、何かが倒れる音。';
 
   function onair(text, opt) { opt = opt || {}; opt.label = '汐見ルカ（ON AIR）'; return say('ruka', text, opt); }
   function think(text) { return say('ruka', text, { label: '汐見ルカ（心の声）' }); }
@@ -153,26 +156,27 @@
     G.setTime('27:05');
     G.setScene('cu_tape', { counter: '0000' });
     await n('ラジカセのカセットを巻き戻して、再生する。今夜の番組が流れ出した。');
-    G.setScene('cu_tape', { counter: '2226', playing: true });
+    G.setScene('cu_tape', { counter: '412', playing: true });
+    await n('番組の中で、ルカがペンネームを読み間違える。……それから、ちょうど4分。');
     SND.play('knock');
-    await n('ルカの読み間違いのあと、4分ほどして──コン、コン。戸を叩く音。');
+    await n('──コン、コン。戸を叩く音。');
     await n('船長の声。「……来たか。上がれ」');
-    G.setScene('cu_tape', { counter: '2231', playing: true });
+    G.setScene('cu_tape', { counter: '468', playing: true });
     SND.play('thud');
-    await n('曲が流れている途中で、ゴトン、と重い音。そのあとは、曲だけが続いていた。');
-    G.setScene('cu_tape', { counter: '2245' });
-    await n('テープは片面45分。24時45分で止まっていた。');
-    G.clue('e4_tape');
+    await n('戸の音から、5分。曲が流れている途中で、ゴトン、と重い音。そのあとは、曲だけが続いていた。');
+    G.setScene('cu_tape', { counter: '611' });
+    await n('テープは片面45分。そのまま終わりまで回って、止まっていた。');
+    G.clue('e4_tape', TAPE0);
     G.setScene('hut', { radioOn: false });
     await G.caption('推理', 'DEDUCTION', 1500);
     await n('【推理パート】\n間違えると【電波】が1本減る。');
-    G.hintFn = function () { return { from: '夜の釣り人', text: '番組と一緒に録れた音なら、番組の時刻で、いつの音かわかりますよね。' }; };
+    G.hintFn = function () { return { from: '夜の釣り人', text: '番組と一緒に録れた音なら、番組の時刻から足し算できますよね。読み間違いは、何時何分でしたっけ？' }; };
     await G.phase(async function () {
       await G.askChoice('船長は、訪ねてきた人を知っていた？', ['知っていた', '知らなかった'], 0, '……船長の声と、机の上を思い出して。');
       await G.presentAsk('船長が知り合いを迎えた、と言える根拠は？', ['e4_cups', 'e4_tape'], 'それでは、知り合いだったとは言えない。……船長は、客をどう迎えた？');
       await say('ruka', '船長は「来たか。上がれ」と言って、お茶まで出しています。約束していた相手です。');
-      await G.askChoice('船長が襲われたのは、いつ？', ['24時すぎ', '24時31分ごろ', '26時すぎ'], 1, '……テープの音を、番組の時刻に合わせてみよう。');
-      await G.presentAsk('襲われた時刻を示すものは？', ['e4_tape'], 'それでは、襲われた時刻はわからない。……あの夜の音を、全部録っていたものは？');
+      await G.askChoice('テープの音は、番組の時計で録れている。船長が倒れたのは、何時何分？', ['24時22分', '24時26分', '24時31分', '24時36分'], 2, '……もう一度、足してみよう。ルカが読み間違えた時刻と、4分と、5分。');
+      G.clue('e4_tape', G.CLUES.e4_tape.desc);
       await say('ruka', '24時26分に誰かが訪ねてきて、24時31分に船長は倒れた。テープは、番組の時計で全部を録っていたんです。');
       await G.askChoice('その人は、どこから来て、どこへ帰った？', ['港の町', '霧見峠の山道', '灯台'], 1, '……小屋の前のタイヤ跡を、思い出して。');
       await G.presentAsk('峠の道を使う人だ、と言える根拠は？', ['e4_chain', 'e4_snow'], 'それでは、どの道を通ったかはわからない。……雪が残っているのは、どの道？');
@@ -184,13 +188,14 @@
   }
 
   // =================================================================== 5. INVESTIGATION
-  var KEYS = ['e4_tape', 'e4_chain', 'e4_snow', 'e4_map', 'e4_dial', 'e4_register', 'e4_mashiba', 'e4_vanchain', 'e4_claim', 'e4_note'];
-  var WHERE = { e4_tape: '船長の小屋', e4_chain: '船長の小屋', e4_snow: '船長の小屋', e4_map: '灯台の局', e4_dial: 'ドライブイン', e4_register: 'ドライブイン', e4_mashiba: '霧見峠（店の外）', e4_vanchain: '霧見峠（店の外）', e4_claim: 'ドライブイン', e4_note: '船長の小屋' };
+  var KEYS = ['e4_tape', 'e4_chain', 'e4_snow', 'e4_map', 'e4_dial', 'e4_register', 'e4_mashiba', 'e4_truck', 'e4_vanchain', 'e4_claim', 'e4_note'];
+  var WHERE = { e4_tape: '船長の小屋', e4_chain: '船長の小屋', e4_snow: '船長の小屋', e4_map: '灯台の局', e4_dial: 'ドライブイン', e4_register: 'ドライブイン', e4_mashiba: '霧見峠（店の外）', e4_truck: '船長の小屋', e4_vanchain: '霧見峠（店の外）', e4_claim: 'ドライブイン', e4_note: '船長の小屋' };
   var HINTS = {
     e4_map: { from: 'ラジオ少年', text: '灯台FMって、どこまで聴こえるんでしょう。山の向こうは、うちでは雑音だけです。' },
     e4_dial: { from: '演歌好き', text: '峠のドライブインって、いつも演歌が流れてますよね。' },
     e4_register: { from: '常連の運転手', text: 'あの店のレジ、売れた時刻がレシートに出るんですよ。' },
     e4_mashiba: { from: '常連の運転手', text: '土曜の夜中は、いつも同じトラックが停まってますよ。' },
+    e4_truck: { from: '漁協のおかみ', text: '岬の小道って、大きな車も通れるんでしょうか。ヤスさんなら知ってるはず。' },
     e4_vanchain: { from: '雪国育ち', text: 'チェーンを巻いた車、峠の店の前に停まってませんでした？' },
     e4_claim: { from: '夜の釣り人', text: '店の主人に、今夜どこにいたか、聞いてみたらどうですか。' },
     e4_note: { from: '港の猫', text: '船長さん、何でも手帳に書く人でした。' }
@@ -218,9 +223,10 @@
       { t: '井関さんのこと', run: async function () {
         await say('yasu', '96年の冬に船を下りて、峠に店を出した。あの秋の事故のすぐあとだ。それきり、港には寄りつかねえ。');
       } },
-      { t: '真柴さんのこと', run: async function () {
+      { t: '真柴さんのトラックのこと', run: async function () {
         await say('yasu', '長距離の運ちゃんか。海沿いの国道を通って、峠を越えていく。');
         await say('yasu', 'でもな、岬の小道は狭くて、大型トラックは入れねえよ。');
+        G.clue('e4_truck');
       } },
       { t: '船長の録音', run: async function () {
         await say('yasu', '船長は毎週ここで番組を録って、日曜の朝に聴き直すんだ。「ルカちゃんの言い間違いを探すのが楽しみだ」ってな。');
@@ -299,6 +305,7 @@
             G.clue('e4_vanchain');
           } },
           { id: 'truck', r: [100, 62, 58, 28], mark: [124, 66], run: async function () {
+            await n('真柴の大型トラック。太いタイヤに、雪道用のチェーンが巻いてある。');
             G.setScene('drivein', { mashiba: true, isekiThere: false });
             await talkMenu('mashiba', mashibaTopics);
             G.setScene('pass', {});
@@ -362,16 +369,26 @@
     G.setScene('drivein', { mashiba: false, slip: true });
     await G.caption('29:10', 'KIRIMI PASS', 1300);
     await say('iseki', 'なんだ、まだいたのか。おれは24時から、ずっとここにいたって言ったろう。');
-    await say('saginuma', '汐見ルカ。言いたいことがあるなら、ここで言え。');
+    await say('saginuma', '汐見ルカ。チェーンの車なら、真柴のトラックもだ。しかも24時20分ごろ、海沿いを走っていたと言ってる。……なぜ、井関なんだ。');
+    if (!G.hasClue('e4_truck')) {
+      await think('（ヤスさんが言っていた。……岬の小道は、狭い）');
+      G.clue('e4_truck');
+    }
+    G.hintFn = function () { return { from: '漁協のおかみ', text: '船長さんの小屋までの道、ずいぶん細かったですよね。' }; };
+    await G.phase(async function () {
+      G.setScene('drivein', { mashiba: false, slip: true });
+      await G.presentAsk('小屋の前の跡は、真柴のトラックのものではない。そう言える手がかりは？', ['e4_truck'], 'それでは、真柴さんのトラックを外せない。……小屋へ行く道は、どんな道だった？');
+    });
+    await say('ruka', '岬の小道は狭くて、大型トラックは入れません。小屋の前まで行けたのは、チェーンを巻いた、もっと小さな車です。');
     await G.caption('ノイズを拾え', 'FIND THE NOISE', 1500);
     G.hintFn = function () { return { from: 'ラジオ少年', text: '峠でラジオが入らないなら、読み間違いを聴けた人は、どこにいたんでしょう。' }; };
     await G.phase(async function () {
       G.setScene('drivein', { mashiba: false, slip: true });
       await G.testimony({
-        who: 'iseki', title: '井関の証言　その1',
+        who: 'iseki', title: '井関の証言',
         lines: [
           { key: 'a', text: '24時から今まで、この店から一歩も出ていない。' },
-          { key: 'b', text: '店のラジオで、ずっとミッドナイト・コールを聴いていた。' },
+          { key: 'b', text: '店でミッドナイト・コールを聴いてた。24時22分の読み間違いが、その証拠だ。' },
           { key: 'c', text: '船長の小屋になんて、もう何年も行っていない。' },
           { key: 'd', text: '船長とは、昔の船仲間だ。' }
         ],
@@ -383,9 +400,20 @@
             await say('ruka', 'レジにも、24時から25時12分まで売り上げが一つもありません。');
             await say('iseki', '……買い出しに行ってただけだ。');
           } },
-          b: { ok: ['e4_dial'], soft: { e4_map: '……ふだんは入らねえよ。でも今夜は、たまたま入ったんだ。冬の夜は、電波がよく飛ぶからな。' }, run: async function () {
-            await say('ruka', '店のラジオは、AMの演歌番組に合わせてあります。FMには一度も切り替えていない。');
-            await say('iseki', '……車のラジオで聴いてたんだよ。');
+          b: { ok: ['e4_map', 'e4_dial'], soft: { e4_slip: 'そうだ。あんたは確かに読み間違えた。聴いてなきゃ、知りようがねえだろう。', e4_mashiba: '真柴は25時すぎに来た客だ。24時22分のことなんて、知らねえだろう。' }, run: async function (id) {
+            if (id === 'e4_dial') {
+              await say('ruka', '店のラジオは、AMの演歌番組に合わせてあります。FMには切り替えていない。');
+              await say('iseki', '……車のラジオで聴いてたんだよ。店の前でな。');
+              await G.presentAsk('店の前の車のラジオでも、番組は聴けない。そう言える手がかりは？', ['e4_map'], 'それでは、聴けなかったとは言えない。……灯台の電波は、どこまで届く？');
+              await say('ruka', '霧見峠は山の陰で、灯台FMの電波は届きません。さっき鷺沼さんの車のラジオも、坂の途中で雑音になりました。');
+            } else {
+              await say('ruka', '霧見峠は山の陰で、灯台FMの電波は届きません。さっき鷺沼さんの車のラジオも、坂の途中で雑音になりました。');
+              await say('iseki', '……ふだんは入らねえよ。でも今夜は、たまたま店のラジオに入ったんだ。');
+              await G.presentAsk('店のラジオで聴いたのではない。そう言える手がかりは？', ['e4_dial'], 'それでは、店のラジオのことはわからない。……あのラジオの目盛りは、どこに合っていた？');
+              await say('ruka', '店のラジオは、AMの演歌番組に合わせてありました。切り替えのつまみも、AMのままです。');
+            }
+            await say('ruka', 'それでもあなたは、24時22分の私の読み間違いを知っていた。生で聴けたのは、電波の届く場所にいたからです。', { flash: true });
+            await say('ruka', '……あなたのアリバイが、あなたのいた場所を教えているんです。', { shake: true });
           } },
           c: { ok: ['e4_chain', 'e4_vanchain'], run: async function (id) {
             if (id === 'e4_chain') {
@@ -402,30 +430,8 @@
           } }
         }
       });
-      await say('iseki', '……だとしても、おれが小屋にいた証拠にはならねえ。おれはちゃんと、ルカさんの番組を聴いてたんだ。');
     });
-    await G.phase(async function () {
-      await G.testimony({
-        who: 'iseki', title: '井関の証言　その2',
-        lines: [
-          { key: 'e', text: 'ルカさんが24時22分に名前を読み間違えたのも、ちゃんと聴いた。この店で、ラジオの前にいた証拠だ。' },
-          { key: 'f', text: '船長を殺す理由なんて、おれにはない。' }
-        ],
-        need: ['e', 'f'],
-        wrong: function () { return 'その手がかりでは、この証言は崩れない。'; },
-        pairs: {
-          e: { ok: ['e4_map'], soft: { e4_dial: '……だから、あとで演歌に変えたんだよ。', e4_mashiba: '真柴は25時すぎに来た客だ。24時22分のことなんて、知らねえだろう。' }, run: async function () {
-            await say('ruka', '霧見峠は山の陰で、灯台FMの電波は届きません。さっき鷺沼さんの車のラジオも、坂の途中で雑音になりました。');
-            await say('ruka', 'あなたが24時22分に私の読み間違いを生で聴けたのは、電波の届く海沿いにいたからです。');
-            await say('ruka', 'そして4分後の24時26分。船長の小屋の戸を叩く音が、テープに残っていました。', { shake: true, flash: true });
-          } },
-          f: { ok: ['e4_note', 'e4_call'], run: async function () {
-            await say('ruka', '船長の手帳です。「土曜、井関に話す。そのあとルカさんに。もう隠さない」。');
-            await say('ruka', '船長は今夜、1996年の秋のことを話すつもりでした。まずあなたに。そして私に。');
-          } }
-        }
-      });
-    });
+    await say('iseki', '……おれが船長を殺したって言うのか。証拠はあるのかよ。');
     await say('saginuma', '……井関は、おれが見てる。あんたは灯台へ戻れ。放送、するんだろう。');
     await say('ruka', '古賀さんに、もう一度電波を出してもらいます。……船長も、きっと聴いていてくれるから。');
   }
@@ -437,20 +443,32 @@
     await G.caption('ON AIR推理', 'DAWN BROADCAST', 1600);
     await talk('koga', '臨時放送だ。局長がいたら、何て言うかな。……いけ、ルカ。');
     await onair('おはようございます。霧ヶ浦灯台FM、臨時放送です。今夜、千石船長が亡くなりました。');
-    await n('【ON AIR推理】\n生放送で事件の真相を語る、台本を組み立てよう。');
-    G.hintFn = function () { return { from: 'ラジオ少年', text: '峠では聴こえない番組を、聴けた人。テープに残った戸の音。チェーンの砂……。' }; };
+    await onair('聴いてほしいのは、一台の車の話です。その車が今夜、どこを走っていたか。……地図を思い浮かべながら、聴いてください。');
+    await n('【車の道すじ】\n犯人の車は、それぞれの時刻にどこにいた？ 時刻を選び、地図か下のボタンで場所を決めよう。');
+    G.hintFn = function () { return { from: 'ラジオ少年', text: '24時22分の読み間違いを聴けるのは、電波の届く所だけ。しかも、その4分後には……。' }; };
     await G.phase(async function () {
-      await G.scriptBuilder('夜明けの台本', [
-        { label: '船長の命をうばった人', kind: 'choice', options: ['真柴', '井関', 'ヤスさん'], ok: [1] },
-        { label: '船長が襲われた時刻', kind: 'choice', options: ['24時すぎ', '24時31分ごろ', '25時10分ごろ'], ok: [1] },
-        { label: '犯人が店にいなかったことを示す証拠', kind: 'clue', ok: ['e4_mashiba', 'e4_register', 'e4_dial', 'e4_vanchain'] },
-        { label: '犯人が電波の届く海沿いにいた証拠', kind: 'clue', ok: ['e4_map', 'e4_claim', 'e4_slip', 'e4_vanchain'] },
-        { label: '犯人の動機を示すもの', kind: 'clue', ok: ['e4_note', 'e4_call'] }
-      ]);
+      await G.route({
+        title: '車の道すじ', scene: 'cu_areamap', go: 'この道すじで話す',
+        lead: '【車の道すじ】\n犯人の車は、それぞれの時刻にどこにいた？',
+        places: [
+          { id: 'A', name: '霧見峠', short: '峠', x: 121, y: 65 }, { id: 'B', name: '海沿いの道', short: '海沿い', x: 64, y: 58 }, { id: 'C', name: '船長の小屋', short: '小屋', x: 74, y: 84 },
+          { id: 'D', name: '灯台', short: '灯台', x: 52, y: 70 }, { id: 'E', name: '港の町', short: '港', x: 60, y: 102 }
+        ],
+        slots: [
+          { label: '24:22　読み間違いを聴く', ok: ['B', 'C'], wrong: '……24時22分。番組が聴けて、4分後には小屋の戸を叩ける。そんな場所は、どこ？' },
+          { label: '24:26　戸を叩く音', ok: ['C'], wrong: '……24時26分の音は、船長のテープに残っていた。どこで録ったテープだった？' },
+          { label: '24:31　何かが倒れる音', ok: ['C'], wrong: '……24時31分の音も、同じテープに残っていた。' },
+          { label: '25:10　真柴が見た車', ok: ['A'], wrong: '……25時10分、真柴さんはどこで、上がってくる車を見た？' }
+        ]
+      });
+      G.setScene('booth', { onAir: true, time: '30:00', lampLit: true });
+      G.hintFn = function () { return { from: '港の猫', text: '船長さんは、今夜だれと、何の話をするつもりだったんでしょう。' }; };
+      await G.presentAsk('その車の主は、なぜ船長を訪ねた？ 理由を示すものは？', ['e4_note', 'e4_call'], 'それでは、訪ねた理由はわからない。……船長は、誰に、何を話すつもりだった？');
     });
+    await onair('船長の手帳には、こうありました。「土曜、井関に話す。そのあとルカさんに。もう隠さない」。……1996年の秋の、海の上のことです。');
     G.setScene('cape', { camX: 200, rx: 250, npcs: [], hutLit: true });
     await onair('24時22分。犯人は、岬へ向かう車の中で、この番組を聴いていました。私が名前を読み間違えた、あの瞬間を。');
-    G.setScene('cu_tape', { counter: '2226', playing: true });
+    G.setScene('cu_tape', { counter: '412', playing: true });
     await onair('24時26分。船長の小屋の戸を叩く。船長はお茶を出して、話を始めた。そして24時31分。');
     G.setScene('pass', {});
     await onair('犯人は峠へ戻り、25時10分、何食わぬ顔で店に帰った。「ずっと店でラジオを聴いていた」と言うために。');

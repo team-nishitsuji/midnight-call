@@ -194,10 +194,10 @@
       G.clue('e2_wound');
     }
     await G.phase(async function () {
-      await G.askChoice('ヤスさんは、中に組合長がいると知っていて鍵をかけたのか？', ['知っていた', '知らなかった'], 1, '……いや、ヤスさんの行動には、別の理由がある。');
+      await say('saginuma', '中に人がいると知っていて、鍵をかけた。それ以外に何がある。');
       await G.presentAsk('ヤスさんが、中を確かめずに鍵をかけた理由を示すものは？', ['e2_rule', 'e2_yasu'], 'それでは、ヤスさんが扉を開けなかった理由にならない。……あの霧笛には、どんな決まりがあった？');
       await say('ruka', '短く3回は「中は無人、施錠せよ」。ヤスさんは、決まりどおりに鍵をかけただけです。');
-      await G.askChoice('では、23時40分の霧笛を、組合長が自分で鳴らした可能性は？', ['ある', 'ない'], 1, '……本当に？ 組合長の体を、よく思い出して。');
+      await say('saginuma', 'なら、その合図は組合長が自分で鳴らしたんだろう。戸締まりをして、帰るつもりでな。');
       await G.presentAsk('組合長が霧笛を鳴らせなかった、と言える根拠は？', ['e2_wound', 'e2_door'], 'それでは、組合長が鳴らせなかったとは言えない。……見つかったとき、組合長の体はどうなっていた？');
       await say('ruka', '組合長は頭を殴られ、気を失っていた。霧笛のレバーは事務所の壁、冷凍庫の外です。自分で鳴らせたはずがない。');
       await G.askChoice('霧笛を鳴らした誰かは、何のためにそうしたのか？', ['船に知らせるため', 'ヤスさんに外から鍵をかけさせるため', '組合長を呼び出すため'], 1, '……違う。あの合図が、実際に何を引き起こしたかを考えよう。');
@@ -424,34 +424,70 @@
   // =================================================================== 6. NOISE
   async function chNoise() {
     G.setTime('25:30'); G.setOnAir(true);
+    G.setScene('freezer', { body: true, frost3: true, breath: true });
+    await G.caption('25:30', 'THE DOOR', 1300);
+    await say('saginuma', '扉の霜の「3」か。……第三海神丸の「3」だろう。千石船長の船だ。船長を引っぱるか。');
+    await say('yasu', 'ま、待ってくれよ。3時の「3」じゃねえのか。やられた時刻を残したんだ。');
+    await say('nagi', '……父さんのことだもの。帳簿の数字かもしれない。最後まで、そればっかりだったから。');
+    await think('（読み方は、ひとつじゃない。……思いこみで決めたら、また誰かが犯人にされる）');
+    await G.caption('「3」を読む', 'READ THE MARK', 1500);
+    await n('【「3」を読む】\n成り立たない読み方を、手がかりでひとつずつ消していこう。最後に残ったものが、組合長の伝えたかったことだ。');
+    G.hintFn = function () { return { from: '雪国育ち', text: '後ろから殴られた人は、相手の顔を見ていませんよね。それに、もう手帳に書いてあることを、もう一度書くでしょうか。' }; };
+    await G.phase(async function () {
+      G.setScene('freezer', { body: true, frost3: true, breath: true });
+      await G.testimony({
+        who: 'saginuma', title: '扉の「3」',
+        lead: '【「3」を読む】\n成り立たない読み方を選び、手がかりで消そう。',
+        ask: '「{0}」\nこの読み方が成り立たない、と言える手がかりは？', attack: 'この読み方を消す', back: 'ほかの読み方を見る', broken: 'この読み方は、もう消した。',
+        lines: [
+          { key: 'a', who: 'saginuma', text: '第三海神丸の「3」。犯人は船の人間だと書いた。' },
+          { key: 'b', who: 'yasu', text: '3時の「3」。やられた時刻を書いた。' },
+          { key: 'c', who: 'nagi', text: '帳簿の「3」。合わない数字のことを書いた。' },
+          { key: 'd', who: 'ruka', text: '霧笛3回の「3」。聞こえた合図のことを書いた。' }
+        ],
+        need: ['a', 'b', 'c'],
+        wrong: function (k) { if (k === 'd') return '……いや、この読み方は崩れない。消すのは、ほかの三つだ。'; return 'その手がかりでは、この読み方は消せない。'; },
+        pairs: {
+          a: { ok: ['e2_wound'], soft: { e2_captain: '船長が自分でそう言っただけだろう。疑いが晴れたことにはならん。', e2_body: '倒れていた場所はわかった。だが、相手が誰かを知っていたかどうかは別の話だ。', e2_horn0: '0時に船にいたからといって、23時半にもいたとはかぎらん。' }, run: async function () {
+            await say('ruka', '傷は後頭部です。組合長は後ろから殴られて、そのまま気を失った。相手の顔も、どこの船の人かも、見ていません。');
+            await say('saginuma', '……見ていない相手のことは、書けないか。');
+          } },
+          b: { ok: ['e2_yasu', 'e2_saginuma', 'e2_tape'], run: async function () {
+            await say('ruka', '組合長が閉じこめられたのは、年が明ける前。ヤスさんが鍵をかけたのは23時50分です。3時は、まだ来ていません。');
+            await say('yasu', 'そ、そうか……。そうだよな。');
+          } },
+          c: { ok: ['e2_ledger'], soft: { e2_nagi: 'ずっと悩んでたのは本当よ。だから、最後まで帳簿のことを……って思ったの。', e2_isomura: '帳簿を見に行ったんだもの。だから、帳簿のことかなって。' }, run: async function () {
+            await say('ruka', '帳簿のことなら、胸ポケットの手帳に、もう書いてありました。「檜山　帳簿　1200万　合わない」。凍えた指で、もう一度書く必要はないんです。');
+            await say('nagi', '……うん。父さんは、同じことを二度書く人じゃない。');
+          } }
+        }
+      });
+    });
+    await say('ruka', '残ったのは、霧笛の「3回」。もうろうとしながら、組合長はあの合図を聞いた。自分を閉じこめたのは、あの三回の霧笛だと、伝えたかったんです。', { shake: true });
+    await say('saginuma', '……つまり、霧笛を鳴らした奴を探せ、ということか。');
+    SND.play('step');
     G.setScene('office', { leverDown: false });
-    await G.caption('25:30', 'THE WAREHOUSE', 1300);
-    await say('saginuma', 'さて、汐見ルカ。「誰か」は見つかったか？');
     await say('hiyama', '私も知りたいですね。……組合長を、あんな目に遭わせたのは誰なのか。');
     await say('ruka', '檜山さん。あなたの話を、もう一度聞かせてください。');
     await G.caption('ノイズを拾え', 'FIND THE NOISE', 1500);
-    G.hintFn = function () { return { from: 'ラジオ少年', text: '気を失った人は霧笛を鳴らせないし、プラス2度の夜に霜はつかないですよね。船長さんの時計も正確だって。' }; };
+    G.hintFn = function () { return { from: 'ラジオ少年', text: 'プラス2度の夜に霜はつかないし、レバーを握った手袋の跡も残ってる。船長さんの時計も正確だって。' }; };
     await G.phase(async function () {
       G.setScene('office', { leverDown: false });
       await G.testimony({
-        who: 'hiyama', title: '檜山の証言　その1',
+        who: 'hiyama', title: '檜山の証言',
         lines: [
           { key: 'a', text: '私は23時30分には、もう船にいた。千石船長に聞けばわかる。' },
-          { key: 'b', text: '0時の汽笛は、船の上で私が鳴らした。大勢が見ている。' },
-          { key: 'c', text: '3回の霧笛は、組合長が自分で鳴らしたんでしょう。倉庫を閉めて帰るつもりで。' },
-          { key: 'd', text: '倉庫になど、今夜は一度も近づいていない。' }
+          { key: 'd', text: '倉庫になど、今夜は一度も近づいていない。' },
+          { key: 'e', text: '霧笛のレバーなど、触ったこともない。' },
+          { key: 'g', text: '鍵をかけたのはヤスさんだ。私は何もしていない。' }
         ],
-        need: ['a', 'c', 'd'],
-        wrong: function (k) { if (k === 'b') return '……それは本当だ。大勢が見ている。ほかを当たろう。'; return 'その手がかりでは、この証言は崩れない。'; },
+        need: ['a', 'd', 'e'],
+        wrong: function (k) { if (k === 'g') return '鍵をかけたのは、たしかにヤスさんだ。崩すなら別の所だ。'; return 'その手がかりでは、この証言は崩れない。'; },
         pairs: {
           a: { ok: ['e2_captain'], soft: { e2_hiyama_seen: '23時26分に桟橋にいたなら、30分に船に着いても、おかしくないでしょう。', e2_coat: 'コートの話と、船に着いた時刻は、関係ありませんよ。' }, run: async function () {
             await say('ruka', '千石船長の時計では、あなたが船に来たのは23時47分。しかも、ひどく息を切らしていた。');
             await say('hiyama', '……少し、遅れただけですよ。');
             await say('ruka', '23時40分の霧笛から、ちょうど7分。倉庫から船まで駆ければ、そのくらいです。');
-          } },
-          c: { ok: ['e2_wound', 'e2_door', 'e2_frost3'], run: async function () {
-            await say('ruka', '組合長は頭を殴られ、冷凍庫の中に倒れていました。もうろうとしながら、あの3回の霧笛を聞いた。そして扉の霜に、「3」と書いたんです。');
-            await say('ruka', '自分が閉じこめられたのは、あの3回の霧笛のせいだと、伝えようとしたんです。……霧笛を鳴らしたのは、組合長じゃない。');
           } },
           d: { ok: ['e2_coat'], soft: { e2_lever: '革の手袋の跡？ 革の手袋くらい、誰でも持っているでしょう。', e2_gloves: '革の手袋なら、ほかにも持っている人はいますよ。' }, run: async function () {
             await say('ruka', '船に来たとき、あなたのコートの肩は霜で真っ白だったそうです。');
@@ -459,36 +495,17 @@
             await G.presentAsk('霜が「霧が凍っただけ」ではない、と言える根拠は？', ['e2_weather', 'e2_thermo'], 'それでは、霜の出どころはわからない。');
             await say('ruka', '今夜の気温はプラス2度。放送でも読みました。霜はおりていない。');
             await say('ruka', 'あんな霜がつくのは、マイナス25度の冷凍庫の中だけです。', { shake: true });
-          } }
-        }
-      });
-      await say('hiyama', '……仮に、私が倉庫にいたとしましょう。だからといって、霧笛を鳴らしたことにはならない。');
-    });
-    await G.phase(async function () {
-      await G.testimony({
-        who: 'hiyama', title: '檜山の証言　その2',
-        lines: [
-          { key: 'e', text: '霧笛のレバーなど、触ったこともない。' },
-          { key: 'f', text: '組合長とは二十年の付き合いだ。殺す理由などない。' },
-          { key: 'g', text: '鍵をかけたのはヤスさんだ。私は何もしていない。' }
-        ],
-        need: ['e', 'f'],
-        wrong: function (k) { if (k === 'g') return '鍵をかけたのは、たしかにヤスさんだ。崩すなら別の所だ。'; return 'その手がかりでは、この証言は崩れない。'; },
-        pairs: {
-          e: { ok: ['e2_lever'], run: async function () {
+          } },
+          e: { ok: ['e2_lever'], soft: { e2_gloves: '手袋をしているだけで、レバーに触ったことになるんですか。' }, run: async function () {
             await say('ruka', 'レバーの握りの霜に、革の手袋の型が押しついていました。');
             await say('hiyama', '革の手袋の人間なんて、いくらでもいるでしょう。');
             await G.presentAsk('あのレバーの跡をつけられるのは檜山だけ、と言える根拠は？', ['e2_cotton', 'e2_gloves'], 'それでは、ほかの誰かかもしれない。');
             await say('ruka', '倉庫で働く人は、みんな綿の軍手です。革はすぐ凍って割れるから。……今夜の港で革の手袋をしているのは、檜山さん、あなただけです。');
-          } },
-          f: { ok: ['e2_ledger', 'e2_nagi', 'e2_isomura'], run: async function () {
-            await say('ruka', '組合長の手帳に、こう書いてありました。「檜山　帳簿　1200万　合わない」。');
-            await say('ruka', '組合長は今夜、それを確かめに倉庫へ行った。「檜山に見せる前に」と言って。');
-            await say('hiyama', '…………。');
           } }
         }
       });
     });
+    await say('hiyama', '……どうして私が、組合長を。二十年の付き合いですよ。');
     await say('saginuma', '……おい。続きは、あんたの番組で言うつもりか。');
     await radio('koga', 'ルカ、音楽が終わる。マイク、戻すぞ。');
   }
@@ -499,16 +516,32 @@
     G.setScene('van', { playing: true });
     await G.caption('ON AIR推理', 'NEW YEAR\'S NIGHT', 1600);
     await onair('……霧ヶ浦港から、『ミッドナイト・コール』です。年が明けたばかりの港で起きたことを、お話しさせてください。');
-    await n('【ON AIR推理】\n生放送で事件の真相を語る、台本を組み立てよう。');
-    G.hintFn = function () { return { from: '港の猫', text: '霧笛の合図で、いちばん得をしたのは誰でしょう。霜と、手袋と、手帳の数字……。' }; };
+    await n('【あの夜の順番】\n生放送で語る前に、起きたことを順番に並べよう。ひとつだけ、起きていないことがまじっている。');
+    G.hintFn = function () { return { from: '港の猫', text: '手帳の「時刻表」に、霧笛と、船と、鍵の時刻が並んでいますよ。霧笛のあと、犯人は7分で船に着いているんですよね。' }; };
     await G.phase(async function () {
-      await G.scriptBuilder('年明けの台本', [
-        { label: '組合長を冷凍庫に閉じこめた犯人', kind: 'choice', options: ['ヤスさん', '檜山透', '千石船長'], ok: [1] },
-        { label: '23時40分の霧笛を鳴らした目的', kind: 'choice', options: ['船に出航を知らせるため', 'ヤスさんに外から鍵をかけさせるため', '組合長を呼び出すため'], ok: [1] },
-        { label: '霧笛を鳴らしたのが犯人だと示す証拠', kind: 'clue', ok: ['e2_lever', 'e2_gloves'] },
-        { label: '犯人が冷凍庫に入ったことを示す証拠', kind: 'clue', ok: ['e2_coat'] },
-        { label: '犯人の動機を示すもの', kind: 'clue', ok: ['e2_ledger', 'e2_nagi', 'e2_isomura'] }
-      ]);
+      G.setScene('van', { playing: true });
+      await G.order({
+        title: 'あの夜の順番',
+        lead: '【あの夜の順番】\n起きた順にタップ。起きていないものは選ばない。',
+        items: [
+          { id: 'lock', text: '冷凍庫に、南京錠がかかる' },
+          { id: 'three', text: '組合長が、扉の霜に「3」と書く' },
+          { id: 'hit', text: '犯人が組合長を殴り、冷凍庫に運ぶ' },
+          { id: 'check', text: 'ヤスさんが、冷凍庫の中を確かめる' },
+          { id: 'ship', text: '犯人が、第三海神丸に駆けこむ' },
+          { id: 'whistle', text: '港じゅうの船が、長い汽笛を鳴らす' },
+          { id: 'horn', text: '倉庫の霧笛が、短く3回鳴る' }
+        ],
+        decoy: 'check', decoyLine: '……ヤスさんは、中を確かめていない。だから、この事件は起きてしまったんだ。',
+        rules: [
+          ['hit', 'horn', '……霧笛から船まで、7分しかない。組合長を運びこんだのは、霧笛の前だ。'],
+          ['horn', 'three', '……「3」は、三回の霧笛を聞いたあとでなければ書けない。'],
+          ['horn', 'ship', '……犯人が船に着いたのは、霧笛の7分あと。'],
+          ['horn', 'lock', '……鍵がかかったのは、合図のあとだ。合図があったから、鍵をかけた。'],
+          ['ship', 'lock', '……船に着いたのは23時47分。鍵がかかったのは、23時50分。'],
+          ['lock', 'whistle', '……港じゅうの汽笛は、0時ちょうど。鍵は、もうかかっていた。']
+        ]
+      });
     });
     G.setScene('office', { leverDown: true });
     await onair('23時20分。組合長は、合わない帳簿を確かめに冷凍倉庫へ向かいました。');
@@ -519,6 +552,12 @@
     G.setScene('boat', { horn: true, hiyama: true });
     await onair('そして0時。犯人は船の上で、大勢の前で汽笛を鳴らした。完璧なアリバイのはずでした。');
     await onair('でも、肩についた冷凍庫の霜と、霧笛のレバーに残った革手袋の跡は、消せなかった。');
+    G.setScene('van', { playing: true });
+    await onair('では、なぜ。……犯人には、組合長に帳簿を見られては困るわけがありました。');
+    G.hintFn = function () { return { from: '文房具屋', text: '組合長さんは、今夜何をしに倉庫へ行ったんでしたっけ。' }; };
+    await G.phase(async function () {
+      await G.presentAsk('犯人が組合長を襲った理由を示すものは？', ['e2_ledger', 'e2_nagi', 'e2_isomura'], 'それでは、理由はわからない。……組合長は、何を確かめに倉庫へ行った？');
+    });
     G.setScene('cu_notebook', {});
     await onair('組合長の手帳には、「檜山　帳簿　1200万　合わない」。……檜山透さん。あなたです。', { shake: true, flash: true });
     G.setScene('office', { leverDown: false });

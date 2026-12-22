@@ -6,7 +6,7 @@
   var CHARS = {
     ruka: { name: '汐見ルカ', face: 'ruka' }, koga: { name: '古賀鉄郎', face: 'koga' }, haru: { name: '真壁ハル', face: 'haru' },
     manabu: { name: '白石学', face: 'manabu' }, chiyo: { name: '千代さん', face: 'chiyo' }, mamiya: { name: '間宮先生', face: 'mamiya' },
-    master: { name: 'まるやのマスター', face: 'master' }, narumi: { name: '鳴海', face: 'narumi' }, saginuma: { name: '鷺沼', face: 'saginuma' }
+    master: { name: 'まるやのマスター', face: 'master' }, narumi: { name: '鳴海', face: 'narumi' }, saginuma: { name: '鷺沼', face: 'saginuma' }, anon: { name: '？？？', face: null }
   };
   var PEOPLE = {
     ruka: { name: '汐見ルカ（27）', role: 'DJ', face: 'ruka', desc: '『ミッドナイト・コール』のDJ。死んだはずの人から、リクエストが届いた。' },
@@ -417,18 +417,18 @@
     await say('saginuma', '汐見ルカ。言いたいことがあるなら、ここで言え。');
     await say('ruka', '学さん。12日の夜のことを、もう一度聞かせてください。');
     await G.caption('ノイズを拾え', 'FIND THE NOISE', 1500);
-    G.hintFn = function () { return { from: '商店街の常連', text: '毎晩9時に閉まるシャッターが、あの夜だけ10時。それに、まるやの伝票とカレンダーの字。' }; };
+    G.hintFn = function () { return { from: '商店街の常連', text: 'まるやの伝票には、時刻が書いてありますよね。それと、ポストのそばで源造さんを見た人がいるはず。' }; };
     await G.phase(async function () {
       G.setScene('recshop', { manabu: true, scrape: true, ladderMark: true });
       await G.testimony({
-        who: 'manabu', title: '学の証言　その1',
+        who: 'manabu', title: '学の証言',
         lines: [
           { key: 'a', text: 'あの夜は7時半に店を出た。そのあとは、ずっとまるやで飲んでいた。' },
-          { key: 'b', text: '叔父は10時に、脚立から落ちたんだ。千代さんも音を聞いてる。' },
           { key: 'c', text: '最後に叔父と会ったのは間宮先生だろう。あの先生こそあやしい。' },
+          { key: 'f', text: '店を売る話なんて、叔父とはしていない。' },
           { key: 'd', text: '叔父を見つけたのは、13日の朝だ。' }
         ],
-        need: ['a', 'b', 'c'],
+        need: ['a', 'c', 'f'],
         wrong: function (k) { if (k === 'd') return '……それは本当らしい。ほかを当たろう。'; return 'その手がかりでは、この証言は崩れない。'; },
         pairs: {
           a: { ok: ['e3_master'], soft: { e3_calendar: '約束はしましたよ。でも、行かなかったんです。めんどうになって。', e3_mamiya: '叔父がそう言ってただけでしょう。ぼくは行ってませんよ。' }, run: async function () {
@@ -437,69 +437,26 @@
             await G.presentAsk('学が、その2時間に何をしていたか。それを示すものは？', ['e3_calendar', 'e3_mamiya'], 'それでは、学が何をしていたかはわからない。');
             await say('ruka', '源造さんのカレンダーに「学　9時」。間宮先生も「学が9時に来る」と聞いています。あなたは9時に、この店に戻ってきた。');
           } },
-          b: { ok: ['e3_habit', 'e3_timer', 'e3_rail', 'e3_crash'], run: async function (id) {
-            async function habit() {
-              await say('ruka', '源造さんは五十年間、毎晩9時ちょうどに、自分の手でシャッターを下ろしていました。');
-              await say('ruka', 'なのにあの夜は、9時に下りなかった。……源造さんはもう、ボタンを押せなかったんです。');
-            }
-            async function noise() {
-              await say('ruka', 'シャッターのタイマーは22時。脚立はレールに立てかけてあった。');
-              SND.play('shutter'); setTimeout(function () { SND.play('crash'); }, 520);
-              await say('ruka', '22時、タイマーでシャッターが下りてきて、途中で脚立をひっかけて倒した。だから「ガラガラ」の途中で「ガシャーン」。あれは、死んだ人しかいない店で鳴った音です。', { shake: true });
-            }
-            if (id === 'e3_habit') {
-              await habit();
-              await say('manabu', 'じゃあ、10時の音は何なんですか！ 千代さんは聞いてるんだ！');
-              await G.presentAsk('22時の「ガシャーン」の正体を示すものは？', ['e3_timer', 'e3_rail'], 'それでは、22時の音の説明にならない。……店の中に、22時と関わるものがあったはず。');
-              await noise();
-            } else {
-              if (id === 'e3_crash') await say('ruka', '音の順番です。シャッターが下りている途中で、ガシャーン。……下ろしてから脚立に上がる時間なんて、ありません。');
-              await noise();
-              await say('manabu', '……叔父が自分でタイマーを合わせて、脚立に上がったんでしょう。それだけの話だ。');
-              await G.presentAsk('10時には、源造さんはもう動けなかった。そう言える手がかりは？', ['e3_habit'], 'それでは、源造さんの様子はわからない。……毎晩、源造さんが欠かさなかったことは？');
-              await habit();
-            }
-          } },
-          c: { ok: ['e3_post'], run: async function () {
+          c: { ok: ['e3_post'], soft: { e3_mamiya: 'ほら、20時すぎまで店にいた。やっぱり最後の客じゃないですか。' }, run: async function () {
             await say('ruka', '間宮先生が帰ったのは20時25分。そのあと20時40分ごろ、源造さんがポストにハガキを入れるのを、千代さんが見ています。');
             await say('ruka', '先生が帰ったあとも、源造さんは元気だった。最後に源造さんと会ったのは、間宮先生じゃありません。');
-          } }
-        }
-      });
-      await say('manabu', '……仮に、9時にここへ来たとしましょう。叔父と少し話して、すぐ帰った。それだけです。');
-    });
-    await G.phase(async function () {
-      await G.testimony({
-        who: 'manabu', title: '学の証言　その2',
-        lines: [
-          { key: 'e', text: '9時すぎに帰ってから、朝まで、店には一歩も入っていない。' },
-          { key: 'f', text: '店を売る話なんて、叔父とはしていない。' },
-          { key: 'g', text: 'タイマーは叔父が自分で使っていたんだ。ぼくは知らない。' }
-        ],
-        need: ['e', 'f', 'g'],
-        wrong: function () { return 'その手がかりでは、この証言は崩れない。'; },
-        pairs: {
-          e: { ok: ['e3_backdoor', 'e3_pocketkey', 'e3_sparekey'], run: async function (id) {
-            await say('ruka', '13日の朝、裏口には、外から南京錠がかかっていた。あなたがそう言いました。店の中で亡くなっていた源造さんには、かけられません。');
-            await say('manabu', '……誰か、ほかの人がかけたんでしょう。');
-            if (id !== 'e3_sparekey') await G.presentAsk('では、外から南京錠をかけられた人は？ それを示すものは？', ['e3_sparekey'], 'それでは、誰が鍵をかけたのかわからない。……鍵は、ぜんぶで何本？');
-            await say('ruka', 'あの南京錠は、かけるときにも鍵がいる。鍵は2本。源造さんの鍵は、ポケットの中にありました。');
-            await say('ruka', 'もう1本の鍵を持っていたのは、学さん、あなただけです。店を最後に出て、南京錠をかけたのは、あなたです。');
           } },
-          f: { ok: ['e3_contract', 'e3_narumi'], run: async function () {
-            await say('ruka', '1月11日、あなたは「代理人」として鳴海不動産と仮契約を結び、手付金300万円を受け取っています。');
-            await say('ruka', '源造さんは反対だった。あのハガキにも書いてあります。「学がまた来ると言っている。店は売らん」。');
+          f: { ok: ['e3_contract', 'e3_narumi', 'e3_card'], run: async function (id) {
+            if (id === 'e3_card') {
+              await say('ruka', '源造さんのハガキに書いてあります。「学がまた来ると言っている。店は売らん」。何度も、その話をしたんですよね。');
+              await say('manabu', '……話だけなら、しましたよ。それが何です。');
+            }
+            await say('ruka', '1月11日、あなたは「代理人」として鳴海不動産と仮契約を結び、手付金300万円を受け取っています。源造さんは、反対していたのに。');
             await say('manabu', '…………。');
-          } },
-          g: { ok: ['e3_habit', 'e3_timer'], run: async function () {
-            await say('ruka', '源造さんは機械が苦手で、タイマーを使ったことがなかった。千代さんがそう言っています。');
-            await say('ruka', 'タイマーの箱は埃だらけなのに、ダイヤルだけが拭かれていた。最近、誰かが回して、跡を消したんです。');
           } }
         }
       });
     });
-    await say('saginuma', '……鍵が2本、か。おれが先に数えるべきだったな。');
-    await say('ruka', '源造さんのリクエストは、今夜の放送です。……学さん、聴いていてください。');
+    await say('manabu', '……9時に、ここへ来たとしましょう。叔父と少し話して、すぐ帰った。それだけです。');
+    await say('manabu', '叔父が落ちたのは10時だ。千代さんが音を聞いてる。ぼくはその時、まるやで飲んでたんですよ。店の裏口だって、ちゃんと閉まってた。');
+    await say('saginuma', '……10時の音と、閉まった裏口。その二つがある限り、こいつの話は崩れんぞ。');
+    await think('（ひとつずつ見ていては、だめだ。……合わせれば、見えるものがある）');
+    await say('ruka', 'その答えは、今夜の放送で話します。源造さんのリクエストと一緒に。……学さん、聴いていてください。');
   }
 
   // =================================================================== 7. ON AIR
@@ -509,32 +466,78 @@
     await G.caption('ON AIR推理', 'MIDNIGHT CALL', 1600);
     await onair('こんばんは。『ミッドナイト・コール』、汐見ルカです。');
     await onair('今夜は、一枚のハガキから始めさせてください。差出人は、潮騒商店街の白石源造さん。……三日前に亡くなった方です。');
-    await n('【ON AIR推理】\n生放送で事件の真相を語る、台本を組み立てよう。');
-    G.hintFn = function () { return { from: '郵便屋の娘', text: 'ハガキを出したあとの源造さん、9時に来た人、10時の音……順番に並べてみて。' }; };
-    await G.phase(async function () {
-      await G.scriptBuilder('今夜の台本', [
-        { label: '源造さんの命をうばった人', kind: 'choice', options: ['間宮先生', '白石学', '鳴海'], ok: [1] },
-        { label: '源造さんが亡くなった時刻', kind: 'choice', options: ['19時〜19時半', '21時すぎ', '22時ちょうど'], ok: [1] },
-        { label: '22時の物音の正体を示す証拠', kind: 'clue', ok: ['e3_timer', 'e3_rail'] },
-        { label: '犯人が最後に店を出たことを示す証拠', kind: 'clue', ok: ['e3_backdoor', 'e3_sparekey', 'e3_pocketkey'] },
-        { label: '犯人の動機を示すもの', kind: 'clue', ok: ['e3_contract', 'e3_narumi'] }
-      ]);
-    });
     G.setScene('cu_card', { postmark: true });
-    await onair('1月12日の夜8時。源造さんはこのハガキを書き、8時40分ごろ、店の前のポストに入れました。最後の集荷のあとだったので、消印は13日になった。');
+    await onair('1月12日の夜8時。源造さんはこのハガキを書き、店の前のポストに入れました。最後の集荷のあとだったので、消印は13日になった。……幽霊の便りでは、ありません。');
+    G.setScene('booth', { onAir: true, time: '24:05', lampLit: false });
+    await say('haru', 'ルカさん！ 放送を聴いた人から、電話が次々に……。みんな、源造さんのことで。', { via: 'トークバック' });
+    await onair('……つないで。今夜は、ひとつずつお答えします。');
+    await n('【二つを合わせる】\nひとつの手がかりだけでは、答えにならない。二つを選んで合わせ、リスナーの疑問に答えよう。');
+    await G.phase(async function () {
+      G.setScene('booth', { onAir: true, time: '24:06', lampLit: false });
+      SND.play('ring');
+      await say('mamiya', '間宮です。源さんは……いつまで元気だったんだろう。新聞には、夜の10時に落ちたとあったが。', { via: '電話' });
+      G.hintFn = function () { return { from: '商店街の常連', text: '最後に元気な姿を見られたのは何時か。そして、毎晩かならずすることを、しなかったのは何時か。' }; };
+      await G.pairAsk('源造さんは、いつからいつのあいだに倒れた？\n「まだ元気だった」とわかる最後の手がかりと、「もう動けなかった」とわかる最初の手がかりを合わせよう。', {
+        a: ['e3_post'], b: ['e3_habit'],
+        half: {
+          e3_mamiya: '……間宮先生が帰ったあとにも、源造さんの姿を見た人がいる。もっとあとの手がかりがあるはず。',
+          e3_card: '……ハガキを書いたあとも、源造さんは元気だった。もっとあとの手がかりがあるはず。',
+          e3_crash: '……22時の音を待たなくても、もっと早くに、いつもとちがうことが起きていた。',
+          e3_news: '……新聞の22時は、あの音から決めた時刻だ。もっと早くに、いつもとちがうことが起きていた。'
+        },
+        wrong: 'それでは、源造さんの様子はわからない。……最後に見られたのはいつ？ いつもの習慣が途切れたのは、いつ？'
+      });
+      await onair('8時40分ごろ、源造さんは笑ってポストにハガキを入れています。でも9時。五十年間、一日も欠かさず下ろしてきたシャッターが、下りなかった。');
+      await onair('源造さんが倒れたのは、9時をまわったころ。……10時じゃ、ありません。');
+      await say('mamiya', '……そうか。あと少し、私が店に残っていれば……。', { via: '電話' });
+      SND.play('ring');
+      await say('chiyo', 'たばこ屋の千代です。じゃあ、あたしが聞いた10時の「ガシャーン」は、いったい何だったの？', { via: '電話' });
+      G.hintFn = function () { return { from: '大工', text: '時刻を決めておけば、勝手に動くものがありますよね。それが動いたとき、何にぶつかったんでしょう。' }; };
+      await G.pairAsk('22時、源造さんはもう動けなかった。それなのに、店で「ガシャーン」と音がしたのはなぜ？\n音を起こしたしかけと、そのとき店で何が倒れたかを示す二つを合わせよう。', {
+        a: ['e3_timer'], b: ['e3_rail'],
+        half: {
+          e3_crash: '……それは、千代さんが聞いた音そのものだ。知りたいのは、音を起こしたしかけのほう。',
+          e3_habit: '……源造さんが動けなかったことは、もうわかった。知りたいのは、誰もいない店で音がしたわけ。',
+          e3_body: '……源造さんが倒れたのは、もっと前だ。22時に倒れたのは、別のもの。'
+        },
+        wrong: 'それでは、22時の音の説明にならない。……シャッターのまわりに、何が残っていた？'
+      });
+      G.setScene('cu_shuttertimer', {});
+      SND.play('shutter'); setTimeout(function () { SND.play('crash'); }, 520);
+      await onair('シャッターのタイマーは、22時に合わせてありました。レールには、脚立が立てかけてあった。……下りてきたシャッターが、途中で脚立をひっかけて倒した。だから「ガラガラ」の途中で「ガシャーン」。', { shake: true });
+      await say('chiyo', '……じゃあ、あの音がしたとき、源さんは、もう……。', { via: '電話' });
+      await onair('はい。誰かが事故に見せるために、しかけた音です。源造さんは機械が苦手で、タイマーなんて使ったことがなかった。');
+      G.setScene('booth', { onAir: true, time: '24:12', lampLit: false });
+      SND.play('ring');
+      await say('haru', 'ルカさん……。次の人、名前は言いたくないって。', { via: 'トークバック' });
+      await say('anon', '……裏口には、外から鍵がかかってたんだろう。だったら、誰がかけたって言うんだ。', { via: '電話' });
+      await think('（この声……）');
+      G.hintFn = function () { return { from: '鍵屋', text: '鍵は、ぜんぶで何本でしたっけ。そのうちの1本は、どこにありました？' }; };
+      await G.pairAsk('源造さんが倒れたあと、裏口に外から南京錠をかけられたのは、ただ一人。\nそう言える二つを合わせよう。', {
+        a: ['e3_sparekey'], b: ['e3_pocketkey', 'e3_backdoor'],
+        half: {
+          e3_contract: '……それは、理由のほうだ。いま知りたいのは、鍵をかけられた人。',
+          e3_master: '……店を出たあとの話だ。いま知りたいのは、鍵をかけられた人。',
+          e3_calendar: '……来る約束はわかる。でも、鍵のことはわからない。'
+        },
+        same: '……鍵のことなのは、合っている。でも、これだけではまだ「ただ一人」とは言えない。',
+        wrong: 'それでは、誰が鍵をかけたのかわからない。……鍵は、ぜんぶで何本？'
+      });
+      await onair('あの南京錠は、かけるときにも鍵がいります。鍵は2本。1本は、亡くなった源造さんのポケットの中にありました。');
+      await onair('もう1本を持っている人が、外からかけた。……その人は今、この放送を聴いて、電話をかけてきています。', { shake: true });
+      await say('anon', '…………。', { via: '電話' });
+    });
     G.setScene('backroom', { playing: false });
-    await onair('9時。約束どおり、ある人が店に来ました。店を売る話の、続きをするために。');
+    await onair('12日の夜、9時。約束どおり、その人は店に来ました。店を売る話の、続きをするために。');
     await onair('源造さんは首を縦にふらなかった。……言い争いになり、源造さんは床に頭を打って、倒れた。');
     G.setScene('recshop', { scrape: true, ladderMark: true });
-    await onair('その人は、事故に見せかけようとしました。店の灯りを消し、脚立をシャッターのレールに立てかけ、タイマーを22時に合わせて、ダイヤルを拭いた。');
-    await onair('そして裏口から出て、外から南京錠をかけ、9時半すぎに居酒屋へ入った。');
-    G.setScene('cu_shuttertimer', {});
-    await onair('22時。タイマーでシャッターが下り、脚立を倒した。となりの人が聞いた「ガシャーン」は、そのときの音です。犯人はもう、居酒屋で時計を見ていました。');
+    await onair('その人は店の灯りを消し、脚立をシャッターのレールに立てかけ、タイマーを22時に合わせて、ダイヤルを拭いた。裏口から出て、外から南京錠をかけ、9時半すぎに居酒屋へ入った。');
+    await onair('22時。となりの人が「ガシャーン」を聞いたとき、犯人は居酒屋で時計を見ていました。');
     G.setScene('cu_contract', {});
     await onair('もう1本の鍵を持っていて、店を売る契約に、自分の名前を書いた人。……白石学さん。あなたです。', { shake: true, flash: true });
     G.setOnAir(false);
     G.setScene('recshop', { manabu: true, scrape: true, ladderMark: true });
-    await n('──同じころ。潮騒レコードの店内で、学はラジオを聴いていた。');
+    await n('──同じころ。潮騒レコードの店内で、学は受話器を握ったまま、ラジオを聴いていた。');
     await say('manabu', '…………。');
     await say('manabu', '……突き飛ばすつもりじゃなかった。叔父が「出ていけ」って、背中を向けたから……。');
     await say('manabu', '気がついたら、叔父は動かなかった。手付金は、もう使っちまってたんだ。……だから、事故にするしかなかった。');
