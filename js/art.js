@@ -375,6 +375,8 @@
     rect(84, 81, 7, 5, 8); hline(84, 90, 81, 9); pset(91, 83, 8);
     if (Math.sin(t / 700) > 0) pset(87, 78, 6); else pset(88, 77, 6);
     rect(94, 82, 9, 4, 1); hline(94, 102, 82, 3);
+    if (s.flowers) { poly([[52, 86], [60, 74], [66, 84], [56, 88]], 5); [[58, 72], [63, 69], [68, 73], [61, 76], [66, 78]].forEach(function (f) { disc(f[0], f[1], 2, 9); pset(f[0], f[1], 6); }); rect(74, 82, 6, 4, 8); }
+    if (s.boots) { rect(108, 98, 6, 13, 1); rect(108, 109, 10, 4, 1); rect(118, 99, 6, 13, 1); rect(118, 110, 10, 4, 1); hline(108, 113, 98, 5); hline(118, 123, 99, 5); hline(108, 117, 112, 6); hline(118, 127, 113, 6); }
     // wastebasket
     poly([[128, 92], [146, 92], [143, 114], [131, 114]], 3); hline(128, 146, 92, 6);
     for (var w = 0; w < 4; w++) vline(132 + w * 3, 94, 112, 2);
@@ -456,12 +458,16 @@
     for (var pn = 0; pn < 12; pn++) { var a = pn / 12 * 6.283; pset(Math.round(141 + Math.cos(a) * 5), Math.round(51 + Math.sin(a) * 5), pn === 5 ? 10 : 5); }
     line(141, 51, 141 + Math.round(Math.cos(t / 9000) * 3), 51 + Math.round(Math.sin(t / 9000) * 3), 1);
     line(140, 62, 120, 76, 1); // cable to lens
+    rect(117, 43, 8, 11, 2); rect(118, 44, 6, 9, 6); rect(120, 48, 2, 4, 1);   // the hand switch, down = off
     lens(92, 40, s.lit !== false, t);
+    if (s.flower) { rect(60, 52, 6, 11, 7); hline(61, 64, 51, 8); vline(63, 40, 52, 5); disc(63, 39, 3, 9); pset(63, 39, 6); line(63, 47, 67, 43, 5); }
+    if (s.haru) person('haru', 78, 60);   // sitting behind her
     // the body
     if (s.body) {
       // blood pool (purple) under the head, uneven edge
+      var br = s.blanket ? 0.45 : 1;   // cloth is pressed on the wound now
       for (var by = -9; by <= 9; by++) for (var bx = -18; bx <= 18; bx++) {
-        var dd = (bx * bx) / 324 + (by * by) / 81 + (hash(bx + 40, by + 40) - 0.5) * 0.35;
+        var dd = ((bx * bx) / 324 + (by * by) / 81) / br + (hash(bx + 40, by + 40) - 0.5) * 0.35;
         if (dd < 1) pset(44 + bx, 102 + by, dd > 0.78 ? PD : (dd < 0.25 && hash(bx, by) > 0.6 ? PL : P));
       }
       for (var dr = 0; dr < 7; dr++) pset(62 + dr * 3 + Math.round(hash(dr, 4) * 2), 96 + Math.round(hash(dr, 5) * 6), P);
@@ -473,6 +479,7 @@
       poly([[96, 92], [124, 88], [126, 93], [102, 100]], 3); poly([[120, 86], [128, 86], [128, 93], [122, 93]], 1); // legs, shoes
       line(58, 96, 70, 82, 5); line(59, 96, 71, 82, 5); line(60, 96, 72, 82, 4); // raised arm
       disc(72, 81, 1, 7); // hand
+      if (s.blanket) { poly([[56, 95], [98, 89], [128, 87], [128, 97], [102, 110], [56, 110]], 6); for (var bl = 0; bl < 5; bl++) line(60 + bl * 14, 95 - bl, 62 + bl * 14, 109 - bl * 2, 4); line(56, 95, 128, 87, 8); }
       if (!s.cardTaken) rect(73, 78, 5, 4, 9);
       // brass paperweight
       if (!s.weaponTaken) { poly([[22, 108], [26, 108], [25, 98], [23, 98]], 6); rect(22, 96, 5, 2, 7); pset(24, 95, 9); pset(25, 105, P); pset(23, 101, P); }
@@ -585,7 +592,7 @@
     rect(X(126), 90, 14, 10, 4); frame(X(126), 90, 14, 10, 2); rect(X(112), 92, 12, 8, 3);
     var y0 = X(146);
     for (var nx = 0; nx < 16; nx += 3) for (var ny = 0; ny < 6; ny += 3) pset(X(112) + nx, 86 + ny, 6);
-    drawNpc(y0, 'yasu', (s.rx || 0) < 146 ? -1 : 1, t, 0);
+    if (s.yasuX === undefined) drawNpc(y0, 'yasu', (s.rx || 0) < 146 ? -1 : 1, t, 0);
     // street lamps
     [60, 190, 300, 390].forEach(function (lp) { var l = X(lp); if (l < -40 || l > W + 40) return; vline(l, 52, 100, 3); hline(l, l + 6, 52, 3); rect(l + 5, 52, 4, 3, 9); lamp(l + 7, 58, 34, 1.7); });
     // black sedan
@@ -615,6 +622,8 @@
     hline(0, W - 1, 100, 5);
     // puddle reflections of the lamps
     [60, 190, 300, 390].forEach(function (lp) { var l = X(lp) + 7; for (var pp = 0; pp < 3; pp++) if (Math.sin(t / 300 + pp) > 0) hline(l - 1 + (pp % 2), l + 1, 107 + pp * 3, 4); });
+    if (s.yasuX !== undefined) drawNpc(X(s.yasuX), 'yasu', 1, t, 0);
+    (s.npcs || []).forEach(function (n, k) { drawNpc(X(n.x), n.look, n.dir || -1, t, k + 1); });
     drawRuka(s, cam, t, 104);
     fog(t, 54, 104, 1.6);
     vignette(3);
@@ -641,6 +650,9 @@
     nagi: { top: ['...KKKK...', '..KKKKKKK.'], apron: true, pal: { K: '9', H: '1', F: '8', E: '0', C: '4', D: '3', S: '4', L: '2', B: '1', N: '8', A: '9', G: '3' } },
     saginuma: { top: ['..H.HH.H..', '..HHHHHH..'], collar: true, pal: { K: '1', H: '1', F: '8', E: '0', C: '6', D: '5', S: '7', L: '2', B: '0', N: '8', A: '6', G: '3' } }
   };
+  NPC_LOOK.fisher = { top: ['...KKKK...', '..KKKKKKK.'], pal: { K: '8', H: '3', F: '7', E: '0', C: '3', D: '2', S: '6', L: '2', B: '9', N: '7', A: '5', G: '3' } };
+  NPC_LOOK.narumi = { top: ['...HHHH...', '..HHHHHH..'], collar: true, pal: { K: '1', H: '1', F: '8', E: '0', C: '2', D: '1', S: '9', L: '1', B: '5', N: '8', A: '2', G: '3' } };
+  NPC_LOOK.sengoku = { top: ['..KKKKK...', '.KKKKKKKK.'], pal: { K: '1', H: '9', F: '7', E: '0', C: '2', D: '1', S: '9', L: '2', B: '1', N: '3', A: '2', G: '3' } };
   var npcCache = {};
   function npcRows(look) {
     if (npcCache[look]) return npcCache[look];
@@ -727,13 +739,14 @@
     shadeRect(0, 0, W, H, function (x, y) { return 2.2 + (y < 60 ? 0.3 : 0); });
     // window to the pier
     rect(98, 8, 56, 32, 1); shadeRect(100, 10, 52, 28, function (x, y) { return 1.5 + Math.max(0, Math.sin((x + t * 0.01) / 7)) * (y < 24 ? 0.8 : 0.3); });
-    for (var k = 0; k < 6; k++) pset(104 + k * 8, 30 + (k % 2), Math.sin(t / 400 + k) > 0 ? 9 : 6);
+    if (s.snow) { shadeRect(100, 10, 52, 28, function (x, y) { return 1 + (y > 30 ? 4 : 0); }); for (var sn = 0; sn < 24; sn++) pset(100 + Math.floor(hash(sn, 95) * 52), 10 + Math.floor((hash(sn, 96) * 28 + t * 0.012) % 28), 9); }
+    else for (var k = 0; k < 6; k++) pset(104 + k * 8, 30 + (k % 2), Math.sin(t / 400 + k) > 0 ? 9 : 6);
     // rack: tape deck + mixer
     rect(6, 10, 46, 50, 1); frame(6, 10, 46, 50, 3);
     for (var r = 0; r < 2; r++) { var rx = 18 + r * 20, ry = 24, a = t / 280; disc(rx, ry, 7, 3); disc(rx, ry, 2, 1); for (var sp = 0; sp < 3; sp++) { var aa = a + sp * 2.09; line(rx, ry, Math.round(rx + Math.cos(aa) * 6), Math.round(ry + Math.sin(aa) * 6), 1); } }
     rect(10, 38, 38, 6, 2); rect(14, 40, 4, 2, s.playing ? 10 : 5); rect(20, 40, 4, 2, 5); rect(26, 40, 4, 2, 5);
     for (var u = 0; u < 2; u++) { rect(10, 48 + u * 6, 38, 4, 2); pset(44, 49 + u * 6, Math.sin(t / 200 + u) > 0 ? 9 : 4); }
-    if (s.haruThere !== false) person('haru', 62, 38);
+    if (s.haruThere !== false) person('haru', 62, 38); else if (s.face) person(s.face, 62, 38);
     shadeRect(0, 70, W, 50, function (x, y) { return 4 - (y - 70) / 50 * 2; }); hline(0, W - 1, 70, 6);
     rect(70, 78, 70, 20, 2); for (var f = 0; f < 7; f++) { vline(76 + f * 9, 82, 96, 0); rect(74 + f * 9, 86 + (f % 3) * 3, 5, 2, 8); }
     poly([[10, 80], [46, 78], [48, 100], [12, 102]], 8); for (var l = 0; l < 5; l++) line(14, 83 + l * 4, 42, 81 + l * 4, 5);
@@ -792,6 +805,7 @@
     rect(110, 18, 4, 20, 9); frame(110, 18, 4, 20, 3); rect(111, 30, 2, 7, 2);
     // floor
     shadeRect(0, 100, W, 20, function (x, y) { return 5 - (y - 100) / 20; });
+    if (s.drag) for (var dl = 0; dl < 2; dl++) for (var dx = 30; dx < 128; dx++) if (hash(dx, dl) > 0.15) pset(dx, 107 + dl * 6 + Math.round(Math.sin(dx / 14)), 3);
     if (s.body) {
       // victim sitting slumped against the door
       poly([[64, 98], [96, 98], [92, 80], [70, 78]], 4); // jacket
@@ -847,6 +861,18 @@
     for (var k = 0; k < 14; k++) { var fy = (hash(k, 61) * 60 + t * 0.012) % 60; pset(98 + hash(k, 62) * 48, 50 + fy, 6); }
     vignette(3);
   };
+  // the inside of the freezer door: frost all over, and low down a finger has drawn a 3
+  S.cu_frost = function (t, s) {
+    shadeRect(0, 0, W, H, function (x, y) { return 7.4 - Math.abs(x - 80) / 160 - y / 260 + (hash(x, y) > 0.9 ? 2 : 0) + (hash(x >> 2, y >> 2) > 0.8 ? 0.7 : 0); });
+    vline(130, 0, H, 4); vline(131, 0, H, 5); rect(132, 0, 28, H, 5);
+    for (var h = 0; h < 3; h++) { rect(120, 22 + h * 26, 12, 8, 5); frame(120, 22 + h * 26, 12, 8, 4); }
+    for (var k = 0; k < 5; k++) hline(0, 129, 8 + k * 26, 6);
+    // the mark, half filled with new frost
+    [[66, 62, 86, 62], [86, 62, 76, 74], [76, 74, 84, 76], [84, 76, 88, 84], [88, 84, 82, 92], [82, 92, 68, 91]].forEach(function (q) { for (var d = 0; d < 3; d++) line(q[0], q[1] + d, q[2], q[3] + d, 4); });
+    for (var f = 0; f < 90; f++) pset(64 + Math.floor(hash(f, 71) * 28), 60 + Math.floor(hash(f, 72) * 36), 8);
+    for (var g = 0; g < 5; g++) line(96 + g * 3, 70 + g * 2, 100 + g * 3, 98 + g, 5);   // scratches of cold fingers
+    vignette(3);
+  };
   S.cu_notebook = function (t, s) {
     shadeRect(0, 0, W, H, function (x, y) { return 2.2; });
     poly([[24, 10], [136, 12], [134, 112], [22, 110]], 9);
@@ -854,6 +880,7 @@
     for (var c = 0; c < 22; c++) if (hash(c, 51) > 0.3) rect(34 + c * 4, 34, 2, 3, 2);
     text('1200', 40, 52, 1, 2); for (var c2 = 0; c2 < 12; c2++) rect(40 + c2 * 6, 74, 3, 3, 3);
     line(36, 66, 120, 64, 1);
+    for (var c3 = 0; c3 < 18; c3++) if (hash(c3, 57) > 0.25) rect(36 + c3 * 5, 96, 3, 2, 6);
   };
 
   // ==================================================================== EPISODE 3 — shotengai
@@ -957,11 +984,9 @@
     // record bins
     for (var bn = 0; bn < 2; bn++) { var bx = bn ? 122 : 6; rect(bx, 78, 32, 18, 2); frame(bx, 78, 32, 18, 5); for (var sl = 0; sl < 7; sl++) rect(bx + 2 + sl * 4, 72 + (sl % 3), 3, 8, 4 + sl % 4); }
     if (s.body !== false) {
-      // chalk outline + dried blood (purple)
-      var ox = 62, oy = 92;
-      ellipse(ox + 22, oy + 10, 8, 4, PD); ellipse(ox + 24, oy + 11, 5, 2, P);
-      ring(ox + 6, oy + 4, 4, 9); line(ox + 10, oy + 5, ox + 30, oy + 8, 9); line(ox + 10, oy + 1, ox + 30, oy + 4, 9);
-      line(ox + 30, oy + 4, ox + 40, oy + 2, 9); line(ox + 30, oy + 8, ox + 40, oy + 12, 9); line(ox + 14, oy + 1, ox + 18, oy - 4, 9); line(ox + 14, oy + 7, ox + 18, oy + 13, 9);
+      // where he lay: a stain that won't come out, and a white flower in a glass
+      var ox = 62, oy = 92; ellipse(ox + 22, oy + 10, 9, 4, 2); ellipse(ox + 24, oy + 11, 5, 2, PD);
+      rect(ox + 12, oy + 2, 5, 8, 6); vline(ox + 12, oy + 2, oy + 9, 9); vline(ox + 14, oy - 8, oy + 3, 4); disc(ox + 14, oy - 9, 2, 10); pset(ox + 14, oy - 9, 7); line(ox + 14, oy - 3, ox + 17, oy - 5, 4);
     }
     // fallen ladder
     line(70, 80, 112, 74, 7); line(72, 84, 114, 78, 7); for (var rg = 0; rg < 6; rg++) line(76 + rg * 7, 80 - rg, 76 + rg * 7, 84 - rg, 6);
@@ -992,6 +1017,7 @@
     // phone
     rect(84, 56, 12, 6, 1); rect(85, 53, 10, 3, 1);
     shadeRect(0, 74, W, 46, function (x, y) { return 3 - (y - 74) / 46 * 1.4; }); hline(0, W - 1, 74, 5);
+    if (s.bag) { poly([[102, 80], [124, 80], [126, 100], [100, 100]], 7); hline(102, 124, 80, 9); line(107, 80, 110, 74, 5); line(119, 80, 116, 74, 5); hline(110, 116, 74, 5); rect(106, 87, 14, 6, 9); hline(108, 118, 89, 3); }
     lamp(50, 30, 50, 1.0);
     vignette(4);
   };
@@ -1030,6 +1056,35 @@
     for (var wv = 0; wv < 4; wv++) hline(122, 140, 48 + wv * 2, 4);
     for (var ln = 0; ln < 6; ln++) { var lw = 70 + (ln * 23) % 30; for (var xx = 26; xx < 26 + lw; xx += 2) if (hash(xx, ln) > 0.25) pset(xx, 58 + ln * 7, 2); }
     if (s.postmark) { ring(98, 32, 14, 9); ring(98, 32, 15, 9); }
+    vignette(3);
+  };
+
+  // the plate on the old post box
+  S.cu_post = function (t, s) {
+    shadeRect(0, 0, W, H, function (x, y) { return 4.2 - Math.abs(x - 70) / 30 + (hash(x >> 1, y >> 1) > 0.93 ? -0.6 : 0); });
+    rect(40, 12, 80, 12, 1); frame(38, 10, 84, 16, 6); hline(40, 119, 24, 8);
+    rect(42, 38, 78, 54, 9); frame(42, 38, 78, 54, 3); text('1', 50, 46, 3); text('2', 50, 60, 3); text('3', 50, 74, 3);
+    text(' 9:30', 72, 46, 1); text('14:00', 72, 60, 1); text('19:30', 72, 74, 1); hline(48, 113, 56, 7); hline(48, 113, 70, 7);
+    [[45, 41], [116, 41], [45, 88], [116, 88]].forEach(function (b) { pset(b[0], b[1], 4); });
+    vignette(3);
+  };
+  // slips pinned to the wall of Maruya
+  S.cu_slips = function (t, s) {
+    shadeRect(0, 0, W, H, function (x, y) { return 3.2 + ((x >> 3) % 2 ? 0.2 : 0); });
+    [[14, '19:05', '22:40'], [62, '21:34', ''], [110, '1.11', '']].forEach(function (q, k) {
+      var x = q[0]; rect(x, 22 + (k % 2) * 2, 40, 76, 9); rect(x, 22 + (k % 2) * 2, 40, 3, 6); disc(x + 20, 22 + (k % 2) * 2, 2, 1);
+      text(q[1], x + 6, 34, 1); for (var l = 0; l < 4; l++) for (var i = 0; i < 28 - (l * 7) % 12; i += 2) if (hash(x + i, l) > 0.3) pset(x + 6 + i, 50 + l * 7, 3);
+      if (q[2]) text(q[2], x + 6, 84, 2);
+    });
+    vignette(3);
+  };
+  // what the police gave back
+  S.cu_bag = function (t, s) {
+    shadeRect(0, 0, W, H, function (x, y) { return 3 + (hash(x >> 3, y >> 2) > 0.7 ? 0.3 : 0); });
+    ring(34, 34, 10, 9); ring(34, 34, 9, 7); ring(58, 34, 10, 9); ring(58, 34, 9, 7); hline(44, 48, 32, 9); line(24, 30, 14, 26, 7); line(68, 30, 78, 26, 7); line(54, 28, 60, 38, 10); line(60, 34, 65, 31, 10);
+    rect(20, 66, 46, 30, 1); frame(20, 66, 46, 30, 4); hline(22, 63, 80, 3);
+    shadeRect(90, 12, 46, 44, function () { return 9; }); for (var l = 0; l < 5; l++) for (var i = 0; i < 34 - (l * 9) % 14; i += 2) if (hash(i, l + 80) > 0.25) pset(96 + i, 20 + l * 7, 3); ring(126, 46, 5, 5);
+    ring(102, 74, 7, 8); ring(102, 74, 6, 6); rect(109, 73, 20, 3, 8); rect(122, 76, 2, 4, 8); rect(126, 76, 2, 3, 8); poly([[94, 82], [104, 84], [100, 92], [90, 90]], 9); hline(94, 99, 87, 3);
     vignette(3);
   };
 
@@ -1123,6 +1178,9 @@
     // floor
     shadeRect(0, 76, W, 44, function (x, y) { return 3.2 - (y - 76) / 44 * 1.4 + ((y % 6) === 0 ? -0.5 : 0); });
     hline(0, W - 1, 76, 6);
+    if (s.yasu) person('yasu', 0, 44);
+    if (s.blood) { ellipse(112, 82, 4, 2, PD); pset(118, 74, P); pset(117, 73, P); pset(108, 85, PD); }
+    if (s.chair) { rect(84, 92, 4, 12, 5); hline(88, 104, 93, 6); hline(88, 104, 102, 6); rect(88, 95, 8, 6, 4); line(104, 93, 110, 90, 5); line(104, 102, 110, 105, 5); }
     if (s.body !== false) {
       ellipse(94, 104, 14, 4, PD); ellipse(92, 104, 9, 2, P);
       poly([[52, 100], [96, 96], [100, 104], [56, 108]], 1); disc(100, 98, 5, 1); rect(46, 100, 8, 3, 1);   // the captain, in shadow
@@ -1145,6 +1203,8 @@
     rect(100, 64, 44, 22, 6); rect(144, 70, 14, 16, 5); rect(146, 72, 9, 6, 2); disc(110, 87, 4, 0); disc(150, 87, 4, 0);
     hline(100, 143, 64, 8); text('KK', 112, 72, 3);
     // Iseki's van with chains
+    if (s.shed) { rect(0, 62, 11, 22, 2); poly([[0, 58], [12, 62], [0, 63]], 1); rect(4, 70, 5, 14, 1); }
+    if (s.relay) { rect(8, 96, 34, 14, 7); rect(34, 98, 7, 6, 2); disc(15, 111, 3, 0); disc(35, 111, 3, 0); text('FM', 13, 99, 2); vline(20, 84, 96, 5); hline(16, 24, 86, 5); }
     if (s.van !== false) { rect(70, 78, 28, 12, 4); rect(72, 80, 8, 5, 2); disc(76, 91, 3, 0); disc(92, 91, 3, 0); pset(76, 88, 8); pset(92, 88, 8); }
     snowfall(t, 70);
     vignette(3);
@@ -1157,6 +1217,7 @@
     for (var i = 0; i < 26; i++) { var sx = 7 + Math.floor((hash(i, 91) * 48 + Math.sin(t / 500 + i) * 2) % 48), sy = 9 + Math.floor((hash(i, 92) * 30 + t * 0.015) % 28); pset(sx, sy, 9); }
     // menu strip
     for (var m = 0; m < 6; m++) { rect(62 + m * 12, 6, 10, 14, 8); hline(64 + m * 12, 69 + m * 12, 10, 4); hline(64 + m * 12, 68 + m * 12, 14, 4); }
+    if (s.photoGone) { rect(99, 23, 16, 14, 6); frame(99, 23, 16, 14, 5); pset(107, 21, 9); }
     // AM radio on the shelf
     rect(118, 28, 38, 2, 4); rect(124, 18, 26, 10, 2); frame(124, 18, 26, 10, 5);
     hline(126, 140, 22, 6); pset(126 + (s.dialAM === false ? 12 : 3), 21, 9); pset(126 + (s.dialAM === false ? 12 : 3), 23, 9); disc(145, 23, 2, 6);
@@ -1224,6 +1285,71 @@
     vignette(3);
   };
 
+  // the floor by the captain's stove: the corner it happened on, a chair on its side, two lines where heels were dragged
+  S.cu_hutfloor = function (t, s) {
+    shadeRect(0, 0, W, H, function (x, y) { return 3.4 + (hash(x >> 1, y >> 1) > 0.9 ? 0.4 : 0) + (y % 14 === 0 ? -1.4 : 0); });
+    rect(100, 0, 60, 46, 1); frame(100, -1, 60, 47, 4); rect(116, 8, 30, 20, 9); for (var b = 0; b < 5; b++) vline(119 + b * 6, 8, 27, 1); lamp(131, 18, 40, 1.4);
+    disc(102, 45, 3, P); pset(100, 49, P); ellipse(106, 56, 7, 3, PD); ellipse(105, 56, 4, 1, P);
+    rect(20, 18, 8, 38, 6); vline(20, 18, 55, 8); rect(28, 22, 34, 4, 5); rect(28, 48, 34, 4, 5); rect(30, 28, 16, 18, 7); frame(30, 28, 16, 18, 4);
+    for (var x = 14; x < 100; x++) { var y = 98 - Math.round((x - 14) * 0.32 + Math.sin(x / 9) * 1.2); pset(x, y, 7); pset(x, y + 1, 5); pset(x, y - 9, 7); pset(x, y - 8, 5); }
+    vignette(3);
+  };
+  // the driver's log
+  S.cu_log = function (t, s) {
+    shadeRect(0, 0, W, H, function () { return 2; });
+    shadeRect(22, 10, 116, 100, function (x, y) { return 8.6 + (hash(x, y) > 0.96 ? -0.7 : 0); }); rect(66, 6, 28, 8, 5); rect(72, 3, 16, 5, 6);
+    for (var r = 0; r < 6; r++) { hline(28, 131, 24 + r * 14, 5); if (r < 4) { text('1.' + ['1', '8', '15', '22'][r], 26, 28 + r * 14, 3); for (var i = 0; i < 34; i += 2) if (hash(i, r + 40) > 0.3) pset(92 + i, 31 + r * 14, 4); } }
+    vline(54, 24, 94, 5); vline(86, 24, 94, 5); ['24:20', '24:20', '24:20', '24:20'].forEach(function (q, r) { text(q, 58, 28 + r * 14, 1); });
+    vignette(3);
+  };
+  // beside the till: the paper roll, and a stack of slips with the corner of a frame under it
+  S.cu_register = function (t, s) {
+    shadeRect(0, 0, W, H, function (x, y) { return 3.6 - y / 90 + (hash(x >> 2, y) > 0.92 ? 0.3 : 0); });
+    rect(8, 40, 74, 66, 1); frame(8, 40, 74, 66, 5); for (var k = 0; k < 12; k++) rect(16 + (k % 4) * 15, 70 + Math.floor(k / 4) * 11, 10, 7, 6);
+    shadeRect(24, 8, 42, 54, function () { return 9; }); hline(20, 69, 62, 6); text('23:41', 32, 14, 3); text('25:12', 32, 46, 1); hline(30, 60, 26, 7); hline(30, 60, 33, 7); hline(30, 60, 40, 7);
+    poly([[92, 74], [136, 64], [144, 92], [100, 102]], 5); poly([[95, 76], [134, 67], [141, 90], [102, 99]], 2);
+    for (var q = 0; q < 4; q++) poly([[86 + q, 56 + q * 3], [124 + q, 54 + q * 3], [126 + q, 80 + q * 3], [88 + q, 82 + q * 3]], 9 - (q % 2) * 2); for (var l = 0; l < 4; l++) hline(94, 118, 68 + l * 4, 5);
+    vignette(3);
+  };
+  // the photograph: a fishing boat, two men with their arms round each other's shoulders
+  S.cu_photo4 = function (t, s) {
+    shadeRect(0, 0, W, H, function () { return 2; }); rect(16, 10, 128, 100, 5); frame(16, 10, 128, 100, 7);
+    shadeRect(22, 16, 116, 88, function (x, y) { return y < 62 ? 7.4 - (y - 16) / 40 : 5 + Math.sin(x / 5 + y) * 0.4; });
+    poly([[28, 58], [132, 52], [122, 78], [40, 78]], 9); poly([[32, 66], [128, 62], [122, 78], [40, 78]], 2); rect(70, 34, 32, 22, 8); for (var w = 0; w < 3; w++) rect(74 + w * 9, 39, 6, 6, 2); vline(86, 20, 34, 3); text('NO.3', 44, 67, 9);
+    rect(22, 88, 116, 16, 4); [[92, 1], [114, 3]].forEach(function (m) { disc(m[0], 68, 6, 8); poly([[m[0] - 9, 76], [m[0] + 9, 76], [m[0] + 11, 103], [m[0] - 11, 103]], m[1]); hline(m[0] - 6, m[0] + 6, 63, m[1]); rect(m[0] - 5, 60, 11, 3, m[1]); hline(m[0] - 2, m[0] + 2, 71, 3); }); rect(96, 77, 16, 4, 2);
+    vignette(3);
+  };
+  // the wheel of Iseki's van
+  S.cu_vanwheel = function (t, s) {
+    shadeRect(0, 0, W, H, function (x, y) { return y > 88 ? 7 + (hash(x >> 1, y >> 1) > 0.8 ? 0.6 : 0) : 3; });
+    rect(0, 0, W, 16, 4); disc(78, 56, 48, 0); disc(78, 56, 44, 1); disc(78, 56, 26, 5); disc(78, 56, 22, 4); for (var h = 0; h < 5; h++) disc(78 + Math.round(Math.cos(h * 1.257) * 13), 56 + Math.round(Math.sin(h * 1.257) * 13), 2, 1); disc(78, 56, 5, 7);
+    for (var a = 0; a < 18; a++) { var c = Math.cos(a * 0.349), d = Math.sin(a * 0.349); line(78 + Math.round(c * 29), 56 + Math.round(d * 29), 78 + Math.round(c * 47), 56 + Math.round(d * 47), 8); line(79 + Math.round(c * 29), 56 + Math.round(d * 29), 79 + Math.round(c * 47), 56 + Math.round(d * 47), 5); }
+    ring(78, 56, 30, 7); for (var g = 0; g < 90; g++) { var an = 0.7 + hash(g, 61) * 1.75, ra = 32 + hash(g, 62) * 13; pset(78 + Math.round(Math.cos(an) * ra), 56 + Math.round(Math.sin(an) * ra), 9); }
+    [[60, 92], [86, 96], [100, 84]].forEach(function (q) { poly([[q[0] - 3, q[1]], [q[0], q[1] - 3], [q[0] + 3, q[1]]], 10); pset(q[0], q[1] - 1, 5); });
+    vignette(3);
+  };
+  // the shed behind the drive-in: everything is white but its roof
+  S.cu_shed = function (t, s) {
+    shadeRect(0, 0, W, H, function (x, y) { return y < 74 ? 1 + y / 90 : 6.6 + (hash(x >> 1, y >> 1) > 0.86 ? 0.5 : 0) - (y - 74) / 60; });
+    rect(134, 34, 26, 46, 3); poly([[126, 34], [160, 14], [160, 34]], 9); poly([[126, 36], [160, 32], [160, 38], [130, 38]], 8);
+    rect(38, 42, 84, 50, 3); for (var b = 0; b < 84; b += 7) vline(38 + b, 42, 91, 2);
+    poly([[30, 42], [42, 16], [118, 16], [130, 42]], 1); for (var c = 0; c < 11; c++) line(45 + c * 7, 17, 34 + c * 9, 41, 3); hline(42, 118, 16, 4); for (var g = 0; g < 9; g++) { var gx = 40 + g * 10; pset(gx, 22 + (g * 5) % 14, 8); vline(gx, 42, 44 + Math.floor((t / 260 + g * 3) % 8), 7); }
+    rect(62, 50, 36, 42, 2); frame(62, 50, 36, 42, 5); hline(62, 97, 70, 5); rect(76, 70, 10, 9, 8); ring(81, 68, 4, 8); pset(81, 74, 0);
+    for (var w = 0; w < 160; w++) if (w < 36 || w > 124) vline(w, 88 - Math.round(3 * Math.abs(Math.sin(w / 13))), 92, 9);
+    snowfall(t, 60); vignette(3);
+  };
+  // inside it
+  S.shed4 = function (t, s) {
+    shadeRect(0, 0, W, 74, function (x, y) { return 1.9 + ((x % 11) === 0 ? -0.6 : 0); }); shadeRect(0, 74, W, 46, function (x, y) { return 2.8 - (y - 74) / 46 * 1.2; });
+    for (var c = 0; c < 4; c++) { rect(4 + (c % 2) * 18, 40 + Math.floor(c / 2) * 18, 17, 17, 3); frame(4 + (c % 2) * 18, 40 + Math.floor(c / 2) * 18, 17, 17, 4); }
+    rect(122, 52, 22, 32, 2); frame(122, 52, 22, 32, 5); rect(126, 62, 14, 12, 9); vline(130, 62, 73, 5); vline(135, 62, 73, 5); lamp(133, 68, 58, 2.0);
+    if (s.lying) {
+      ellipse(48, 86, 13, 6, 6); disc(50, 80, 8, 8); hline(43, 57, 76, 10); hline(43, 57, 77, 10); hline(43, 57, 75, 9); pset(56, 74, P); hline(46, 49, 81, 2); hline(52, 55, 81, 2); hline(48, 54, 85, 3); hline(47, 54, 86, 9); hline(48, 53, 87, 9);
+      poly([[56, 84], [72, 76 - Math.round(Math.sin(t / 900))], [110, 80], [116, 98], [54, 98]], 5); poly([[60, 88], [76, 82], [108, 84], [112, 96], [58, 96]], 6); for (var f = 0; f < 5; f++) line(66 + f * 10, 83, 64 + f * 10, 97, 4);
+    }
+    vignette(4);
+  };
+
   // ==================================================================== EPISODE 5 — the archive, 1996
   S.archive = function (t, s) {
     shadeRect(0, 0, W, 78, function (x, y) { return 2.2 - y / 220 + (hash(x >> 2, y >> 2) > 0.92 ? 0.2 : 0); });
@@ -1239,6 +1365,7 @@
     // floor
     shadeRect(0, 78, W, 42, function (x, y) { return 3 - (y - 78) / 42 * 1.4; }); hline(0, W - 1, 78, 6);
     if (s.prints) for (var p = 0; p < 4; p++) { rect(30 + p * 16, 100 - (p % 2) * 6, 5, 3, 4); pset(31 + p * 16, 99 - (p % 2) * 6, 6); }
+    if (s.kogaUp) person('koga', 58, 46);
     if (s.koga) {
       poly([[60, 96], [92, 92], [96, 100], [64, 104]], 1); disc(94, 94, 4, 1); hline(62, 90, 95, 3);
       ellipse(104, 99, 8, 3, PD); ellipse(103, 99, 5, 2, P);
@@ -1263,12 +1390,35 @@
     vignette(5);
   };
 
+  // the iron door of the archive, bolted from outside
+  S.cu_irondoor = function (t, s) {
+    shadeRect(0, 0, W, H, function (x, y) { return 2.2 + (hash(x >> 2, y >> 2) > 0.9 ? 0.3 : 0); });
+    rect(36, 4, 88, 116, 1); shadeRect(40, 8, 80, 112, function (x, y) { return 4.4 - (y - 8) / 60 + (hash(x, y) > 0.96 ? -0.8 : 0); }); frame(40, 8, 80, 113, 2);
+    for (var r = 0; r < 7; r++) { pset(44, 14 + r * 16, 8); pset(115, 14 + r * 16, 8); } hline(40, 119, 44, 2); hline(40, 119, 88, 2);
+    rect(54, 20, 52, 12, 7); text('ARCHIVE', 59, 23, 1);
+    var bx = s.bolted ? 0 : -24; rect(100, 58, 8, 16, 2); rect(122, 58, 10, 16, 2); frame(100, 58, 8, 16, 6); frame(122, 58, 10, 16, 6); rect(78 + bx, 62, 50, 7, 7); hline(78 + bx, 127 + bx, 62, 9); rect(76 + bx, 60, 5, 13, 8);
+    vignette(4);
+  };
+  // what was left in the dust of its floor
+  S.cu_prints = function (t, s) {
+    shadeRect(0, 0, W, H, function (x, y) { return 4.6 + (hash(x, y) > 0.6 ? 0.5 : 0) - (hash(x >> 2, y >> 2) > 0.85 ? 0.5 : 0); });
+    [[46, 46], [104, 74]].forEach(function (q, k) { var x = q[0], y = q[1]; ellipse(x, y - 14, 11, 19, 2); rect(x - 7, y - 2, 14, 12, 2); ellipse(x, y + 20, 9, 10, 2); ellipse(x, y - 14, 8, 15, 3); ellipse(x, y + 20, 6, 7, 3); rect(x - 9, y + 7, 18, 3, 5); if (k) for (var g = 0; g < 46; g++) pset(x - 9 + Math.floor(hash(g, 71) * 19), y + 12 + Math.floor(hash(g, 72) * 18), g % 3 ? PD : 1); });
+    vignette(3);
+  };
+  // Chikage's envelope: the bottom flap sits a little too thick
+  S.cu_envelope = function (t, s) {
+    shadeRect(0, 0, W, H, function (x, y) { return 2.2 + (y % 12 === 0 ? -0.6 : 0); });
+    shadeRect(28, 12, 104, 92, function (x, y) { return 7.6 + (hash(x, y) > 0.95 ? -0.6 : 0); }); frame(28, 12, 104, 92, 4);
+    for (var l = 0; l < 3; l++) for (var i = 0; i < 64 - l * 14; i += 2) if (hash(i, l + 55) > 0.25) { pset(48 + i, 30 + l * 10, 2); pset(48 + i, 31 + l * 10, 2); }
+    poly([[28, 104], [40, 80], [120, 80], [132, 104]], 8); line(28, 104, 40, 80, 5); line(120, 80, 132, 104, 5); hline(40, 120, 80, 5); hline(42, 118, 82, 9); hline(34, 126, 98, 6); hline(33, 127, 99, 9);
+    vignette(3);
+  };
   S.cu_bell = function (t, s) {
     shadeRect(0, 0, W, H, function (x, y) { return 2.8 + (hash(x >> 3, y >> 3) > 0.6 ? 0.2 : 0); });
     rect(70, 4, 20, 20, 4); vline(80, 4, 30, 5);
     poly([[62, 66], [66, 34], [80, 28], [94, 34], [98, 66]], 7); hline(60, 100, 66, 8);
     for (var y = 40; y < 64; y += 6) pset(70, y, 9);
-    if (s.cloth) { poly([[72, 66], [76, 50], [86, 50], [90, 70], [82, 78], [74, 74]], 9); text('N', 78, 60, 4); }
+    if (s.cloth) { poly([[72, 66], [76, 50], [86, 50], [90, 70], [82, 78], [74, 74]], 9); line(80, 52, 78, 74, 7); line(85, 52, 86, 74, 7); hline(75, 88, 62, 8); }
     else disc(80, 66, 4, 5);
     vignette(3);
   };

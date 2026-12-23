@@ -31,8 +31,8 @@
   var T = G.T, tf = G.tf;
 
   // ---------------------------------------------------------------- state
-  G.newState = function () {
-    return { chapter: null, clues: [], newClues: {}, clueText: {}, people: {}, flags: {}, signal: 5, hints: 3, mistakes: 0, hintsUsed: 0, time: '23:58', onAir: false, seen: {} };
+  G.newState = function (rev) {
+    return { rev: rev || 1, chapter: null, clues: [], newClues: {}, clueText: {}, people: {}, flags: {}, signal: 5, hints: 3, mistakes: 0, hintsUsed: 0, time: '23:58', onAir: false, seen: {} };
   };
   G.save = function () { try { localStorage.setItem(saveKey(G.ep), JSON.stringify(G.st)); } catch (e) { } };
   var CLEAR_KEY = 'midnightcall.cleared.v1';
@@ -381,6 +381,7 @@
   }
   G.say = function (who, text, opt) {
     opt = opt || {};
+    if (opt.ref && !rp && G._unseen) opt.ref.forEach(function (c) { if (!(c.charAt(0) === '!' ? G.flag(c.slice(1)) : G.hasClue(c))) G._unseen(c, text); });   // for the tests: a line that leans on something the player never saw
     var id = hash((who || '') + '|' + text);
     if (who && G.PEOPLE[who] && G.st && !(who in G.st.people)) G.st.people[who] = '';
     if (rp) later = function () { $('dialog').classList.remove('compact'); app.classList.add('talking'); setFace(who, opt); $('line').innerHTML = html(parse(T(text)), 9999); };
@@ -983,7 +984,7 @@
         if (a.type === 'spot' && !a.spot) continue;   // recorded in an older version, where this place was different
         if (a.type === 'spot') {
           var key = G.scene + ':' + a.spot.id; var first = !G.seen[key]; G.seen[key] = true;
-          await a.spot.run(first);
+          if (await a.spot.run(first) === 'again') delete G.seen[key];   // not finished with this yet
           if (cfg.beat && await cfg.beat()) enter(loc);
         } else if (a.type === 'move' && cfg.leave) {
           var lids = Object.keys(cfg.locs);
@@ -1001,6 +1002,60 @@
       }
     } finally { actionResolver = null; G.spots = []; $('nav').classList.add('hidden'); }
   };
+  // several of those moments, one at a time
+  G.beats = function (list) { return async function () { for (var i = 0; i < list.length; i++) if (await list[i]()) return true; return false; }; };
+  // a close look at one thing. The player searches the picture; nothing is marked until three taps have missed.
+  // cfg: {scene, state, lead, spots: [{id, r, run, extra}], leave}. true when everything that matters was found.
+  G.look = async function (cfg) {
+    var found = {}, key = cfg.scene + '|' + cfg.lead, miss = 0;
+    function left() { return cfg.spots.filter(function (s) { return !found[s.id] && !s.extra; }); }
+    for (;;) {
+      G.setScene(cfg.scene, Object.assign({}, cfg.state || {})); G.prompt(cfg.lead);
+      var a = await act('k', key, function () {
+        var P = openBox(), box = P.box;
+        return new Promise(function (resolve) {
+          function done(v) { mapTap = null; G.spots = []; hideChoices(); resolve(v); }
+          function glint() { if (miss >= 3) G.spots = left().map(function (s) { return { id: 'look.' + s.id, r: s.r, mark: [Math.round(s.r[0] + s.r[2] / 2), Math.round(s.r[1] + s.r[3] / 2)] }; }); }
+          mapTap = function (x, y) {
+            if (!P.calm()) return;
+            var hit = cfg.spots.filter(function (s) { var q = s.r; return !found[s.id] && x >= q[0] - 4 && x <= q[0] + q[2] + 4 && y >= q[1] - 4 && y <= q[1] + q[3] + 4; })[0];
+            if (hit) { SND.play('page'); done({ id: hit.id }); return; }
+            miss++; G.toast(miss === 3 ? '……あのあたりが、気になる' : '変わったところはない'); glint();
+          };
+          G._look = { cfg: cfg, tap: function (id) { SND.play('page'); done({ id: id }); } };
+          var b = document.createElement('button'); b.className = 'back'; b.textContent = T(cfg.leave || (left().length ? '見るのをやめる' : 'もう、十分だ')); b.onclick = function () { if (P.calm()) done({ stop: true }); }; box.appendChild(b);
+          glint(); revealChoices();
+        });
+      });
+      G._look = null;
+      if (a.stop) return !left().length;
+      var S = cfg.spots.filter(function (s) { return s.id === a.id; })[0]; if (!S) continue;
+      found[S.id] = 1; await S.run();
+      if (!left().length && !cfg.spots.some(function (s) { return !found[s.id]; })) return true;
+    }
+  };
+  // questions to one person. topics(): [{t, run, hidden}]. more.show: {clue: what they say when they are shown it}, more.dflt: what they say to anything else
+  G.talkMenu = async function (who, topics, more) {
+    var heard = G.st.flags['heard_' + who] || {}, shown = G.st.flags['shown_' + who] || {}; more = more || {};
+    for (;;) {
+      var vis = topics().filter(function (x) { return !x.hidden || !x.hidden(); });
+      var opts = vis.map(function (x) { return { text: x.t, cls: heard[x.t] ? 'done' : '', tag: heard[x.t] ? '済' : '' }; });
+      if (more.show) opts.push({ text: '手がかりを見せる', cls: 'show' });
+      opts.push({ text: 'もどる', cls: vis.every(function (x) { return heard[x.t]; }) ? 'back attn' : 'back' });
+      G.prompt(tf('{0}に、何を聞く？', T(G.CHARS[who].name)));
+      var c = await G.choose(opts);
+      if (c === opts.length - 1) break;
+      if (c < vis.length) { heard[vis[c].t] = true; G.st.flags['heard_' + who] = heard; await vis[c].run(); if (more.back) more.back(); continue; }
+      var id = await G.showTo(who, more);
+      if (!id) continue;
+      shown[id] = true; G.st.flags['shown_' + who] = shown;
+      if (more.show[id]) await more.show[id](); else await G.say(who, more.dflt[Object.keys(shown).length % more.dflt.length]);
+      if (more.back) more.back();
+    }
+  };
+  G.showTo = function (who, more) { return G.notebook({ mode: 'pick', title: '手がかりを見せる', only: G.st.clues.filter(function (c) { return (more.show || {})[c] || G.CLUES[c].cat === '物'; }), prompt: tf('{0}に、何を見せる？', T(G.CHARS[who].name)) }); };
+  // who or what bothers Ruka most, before the search: no answer is wrong. Kept, so that the end of the episode can come back to it
+  G.hunch = async function (q, opts) { var i = await G.mood(q, opts); G.st.flags.hunch = i + 1; return i; };
   G.isSeen = function (scene, id) { return !!G.seen[scene + ':' + id]; };
 
 
@@ -1064,6 +1119,7 @@
         var keepNav = cfg.nav; if (keepNav) $('nav').classList.add('hidden');
         G.walkState = null;
         var res = await sp.run();
+        if (res === 'again') delete G.seen[cfg.scene + ':' + sp.id];
         if (cfg.beat) await cfg.beat();
         if ((sp.exit && res !== 'stay') || res === 'exit') break;
       }
@@ -1090,6 +1146,9 @@
   G.COPYRIGHT_HOLDER = 'Team Nishitsuji';
   G.COPYRIGHT_YEAR = '2026';
   G.copyright = function () { return '\u00a9 ' + G.COPYRIGHT_YEAR + ' ' + G.COPYRIGHT_HOLDER + '. All rights reserved.'; };
+  // an episode whose story has been rewritten can't go on from the middle of the old one: say so, and begin again
+  function isOld(ep, st) { return (st.rev || 1) !== (ep.rev || 1); }
+  function rewritten(ep) { return G.listModal(ep.title, [{ text: 'はじめから', desc: 'この話は、筋を書き直しました。前の記録のつづきからは遊べないので、最初からになります。' }]); }
   G.boot = function () {
     // first launch: choose the language before anything else
     var chosen = null; try { chosen = localStorage.getItem('midnightcall.lang'); } catch (e) { }
@@ -1121,9 +1180,10 @@
         b.className = 'locked'; b.disabled = true; b.setAttribute('aria-disabled', 'true');
         b.innerHTML = esc(T(ep.title)) + '<small>' + esc(tf('第{0}話をクリアすると遊べます', i)) + '</small>';
         m.appendChild(b); return;
-      } b.innerHTML = esc(T(ep.title)) + '<small>' + esc(T(ep.sub)) + (saved && saved.chapter ? T('　（つづきから）') : G.isCleared(ep.id) ? T('　（クリア済み）') : '') + '</small>';
+      } b.innerHTML = esc(T(ep.title)) + '<small>' + esc(T(ep.sub)) + (saved && saved.chapter ? T(isOld(ep, saved) ? '　（書き直しました）' : '　（つづきから）') : G.isCleared(ep.id) ? T('　（クリア済み）') : '') + '</small>';
       b.onclick = async function () {
         var st = saved && saved.chapter ? saved : null;
+        if (st && isOld(ep, st)) { m.style.display = 'none'; var go = await rewritten(ep); m.style.display = ''; if (go !== 0) return; st = null; }
         if (st) {
           m.style.display = 'none';
           var c = await G.listModal(ep.title, [{ text: 'つづきから', desc: st.mid && st.mid === st.chapter ? '調査の途中から再開します' : '章のはじめから再開します' }, { text: 'はじめから' }]);
@@ -1131,7 +1191,7 @@
           if (c === null || c === undefined) return;
           if (c === 1) st = null;
         }
-        start(ep, st || G.newState());
+        start(ep, st || G.newState(ep.rev));
       };
       m.appendChild(b);
     });
@@ -1141,7 +1201,9 @@
         m.style.display = 'none'; var all = G.slots();
         var c = await G.listModal('セーブから再開', all.map(function (s, i) { var t = s ? slotText(s) : null; return { text: (i + 1) + T('．') + T(t ? t.text : '（空き）'), tag: t ? t.tag : '', desc: t ? t.desc : '', off: !s }; }), 'ここから始めると、その話の「つづきから」も、この場面からになります。');
         m.style.display = ''; var s = c === null || c === undefined ? null : all[c]; if (!s) return;
-        var ep = G.EPISODES.filter(function (e) { return e.id === s.ep; })[0]; if (ep) start(ep, JSON.parse(s.base), s);
+        var ep = G.EPISODES.filter(function (e) { return e.id === s.ep; })[0]; if (!ep) return; var base = JSON.parse(s.base);
+        if (isOld(ep, base)) { m.style.display = 'none'; var go = await rewritten(ep); m.style.display = ''; if (go === 0) start(ep, G.newState(ep.rev)); return; }
+        start(ep, base, s);
       };
       m.insertBefore(lb, lg.nextSibling);
     }
