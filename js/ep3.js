@@ -707,9 +707,27 @@
     await say('chiyo', '源さんね、あんたが来る日は、朝からお茶菓子を買いに行ってたのよ。どうせ喧嘩になるのにって言ったら、「それでも来るからな」って。');
     await n('学は、声を出さずに泣いた。千代さんは、その背中をゆっくりさすった。');
     await say('chiyo', '……行こう、学ちゃん。駐在さんのところまで、あたしがついてってあげる。源さんの曲が、終わったらね。');
-    G.setOnAir(true); G.setScene('booth', { onAir: true, time: '24:20', lampLit: false });
-    await onair('源造さん。リクエスト、たしかに受け取りました。……三日遅れの、約束の曲です。');
-    await onair('潮騒商店街の白石源造さんから。『潮騒のワルツ』。');
+  }
+
+  // =================================================================== a fork: who says the name of the song
+  async function chSong() {
+    G.hintFn = null; G.setTime('24:20'); G.setOnAir(true); G.setScene('booth', { onAir: true, time: '24:20', lampLit: false });
+    await say('ruka', '源造さん。リクエスト、たしかに受け取りました。……三日遅れの、約束の曲です。', { label: '汐見ルカ（ON AIR）' });
+    await n('潮騒レコードとつながった受話器の灯りが、まだ消えていない。');
+    if (await G.fork('mc3', '曲の名前を、誰に言ってもらおう。', ['となりで暮らしてきた、千代さんに', '甥の、学さんに']) === 0) {
+      await say('ruka', '千代さん。……曲の名前を、言ってもらえますか。');
+      await say('chiyo', 'あたしが？ ……いやだ、ラジオなんて。髪も、とかしてないのに。', { via: '電話' });
+      await n('鼻をすする音がした。それから、しゃんとした声になった。');
+      await say('chiyo', '源さん、となりの千代です。……呼んでも返事がないから、心配したじゃないの。', { via: '電話' });
+      await say('chiyo', 'お茶、いれてあるからね。……じゃあ、かけるわよ。『潮騒のワルツ』。', { via: '電話' });
+    } else {
+      await say('ruka', '学さん。……曲の名前を、言ってもらえますか。');
+      await say('manabu', '……ぼくが？ そんな資格、あるわけないだろう。', { via: '電話' });
+      await say('ruka', '源造さんは、あなたが来る日に、お茶菓子を買いに行く人でした。');
+      await n('長い沈黙があった。棚のほうで、何かがすれる音がした。');
+      await say('manabu', '……あの店を出ると、いつも、うしろで鳴ってた曲です。', { via: '電話' });
+      await say('manabu', '『潮騒のワルツ』。……ごめん。', { via: '電話' });
+    }
     G.song('潮騒のワルツ', 194);
     await n('古いワルツが、霧の港に流れていく。');
     G.setScene('shotengai', { camX: 150, rx: -40, npcs: [{ x: 228, look: 'chiyo' }] });
@@ -747,6 +765,7 @@
   G.registerEpisode({
     id: 'ep3', rev: 2, title: '第3話　リクエストは死者から', sub: '死んだはずの人から届いた一枚のハガキ', startTime: '16:00',
     chars: CHARS, people: PEOPLE, clues: CLUES,
+    forks: [{ id: 'mc3', name: '源造さんの曲を、かける前', ways: 2 }],
     chapters: [
       { id: 'open', title: '一枚のハガキ', fn: chOpen },
       { id: 'walk', title: '潮騒商店街', fn: chWalk },
@@ -755,6 +774,7 @@
       { id: 'search', title: '調査', fn: chSearch },
       { id: 'noise', title: 'ノイズを拾え', fn: chNoise },
       { id: 'onair', title: 'ON AIR推理', fn: chOnair },
+      { id: 'song', title: '三日遅れの曲', fn: chSong, fork: 'mc3' },
       { id: 'end', title: 'エピローグ', fn: chEnd }
     ]
   });

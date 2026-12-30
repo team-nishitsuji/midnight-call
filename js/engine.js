@@ -31,14 +31,15 @@
   var T = G.T, tf = G.tf;
 
   // ---------------------------------------------------------------- state
+  G.fresh = function (rev) { var s = G.newState(rev); s.flags.w = HIST.ways(); return s; };   // a game from the beginning remembers which ways were taken before
   G.newState = function (rev) {
     return { rev: rev || 1, chapter: null, clues: [], newClues: {}, clueText: {}, people: {}, flags: {}, signal: 5, hints: 3, mistakes: 0, hintsUsed: 0, time: '23:58', onAir: false, seen: {} };
   };
-  G.save = function () { try { localStorage.setItem(saveKey(G.ep), JSON.stringify(G.st)); } catch (e) { } };
+  G.save = function () { G.st.hn = HIST.mark(); HIST.flush(); HIST.put(saveKey(G.ep), JSON.stringify(G.st)); };
   var CLEAR_KEY = 'midnightcall.cleared.v1';
   G.clearedList = function () { try { var a = JSON.parse(localStorage.getItem(CLEAR_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
   G.isCleared = function (ep) { if (G.clearedList().indexOf(ep) >= 0) return true; var s = G.load(ep); return !!(s && s.chapter === 'end'); };
-  G.markCleared = function (ep) { var a = G.clearedList(); if (a.indexOf(ep) < 0) { a.push(ep); try { localStorage.setItem(CLEAR_KEY, JSON.stringify(a)); } catch (e) { } } };
+  G.markCleared = function (ep) { var a = G.clearedList(); if (a.indexOf(ep) < 0) { a.push(ep); HIST.put(CLEAR_KEY, JSON.stringify(a)); } };
   G.load = function (ep) { try { var s = localStorage.getItem(saveKey(ep)); return s ? JSON.parse(s) : null; } catch (e) { return null; } };
   G.clearSave = function (ep) { try { localStorage.removeItem(saveKey(ep || G.ep)); } catch (e) { } };
   // progress inside an investigation is saved too, so closing the browser there loses nothing
@@ -70,16 +71,31 @@
     var r = replay(kind, key); if (r) return Promise.resolve(r.v === undefined ? null : r.v);
     return live().then(function (v) { note(kind, key, v); return v; });
   }
-  G.slot = function (i) { try { var s = JSON.parse(localStorage.getItem(slotKey(i)) || 'null'); return s && s.ep && s.base ? s : null; } catch (e) { return null; } };
+  G.slot = function (i) { try { var s = JSON.parse(localStorage.getItem(slotKey(i)) || 'null'); if (s) s.slot = i; return s && s.ep && s.base ? s : null; } catch (e) { return null; } };
+  // the record at a fork: the player's own, else the one that comes with the game (for an episode finished before the forks were made)
+  G.forkRec = function (id) { var s = null; try { s = JSON.parse(HIST.kept(id) || 'null'); } catch (e) { } if (s && s.base) return s;
+    s = JSON.parse(JSON.stringify((window.FORKREC || {})[id] || null)); if (s) { var b = JSON.parse(s.base); b.flags.w = HIST.ways(); s.base = JSON.stringify(b); } return s;
+  };
   G.slots = function () { var a = []; for (var i = 1; i <= SLOTS; i++) a.push(G.slot(i)); return a; };
   G.writeSlot = function (i) {
     if (!rec || !G.st || rp) return false;
     var C = G.chapters.filter(function (c) { return c.id === G.st.chapter; })[0] || {};
     try {
-      localStorage.setItem(slotKey(i), JSON.stringify({ ep: G.ep, ch: G.st.chapter, title: C.title || '', time: G.st.time, clues: G.st.clues.length, at: Date.now(), lang: G.lang, scene: rec.scene, base: rec.base, log: rec.log }));
+      if (!HIST.put(slotKey(i), JSON.stringify({ ep: G.ep, ch: G.st.chapter, title: C.title || '', time: G.st.time, clues: G.st.clues.length, at: Date.now(), lang: G.lang, scene: rec.scene, base: rec.base, log: rec.log }))) return false;
+      HIST.toSlot(i, JSON.parse(rec.base).hn);
       return !!G.slot(i);
     } catch (e) { return false; }
   };
+
+  // the kept text is Japanese. A heading is made of several parts, and a name can carry the line it came over
+  function histT(s) {
+    var E = window.I18N_EN || {}, m; if (G.lang !== 'en' || typeof s !== 'string' || E[s]) return G.T(s);
+    if (s.indexOf('　') > 0 && s.length < 60 && !/[。！？]/.test(s)) { m = s.indexOf('　'); var h = s.slice(0, m); return (E[h] || h) + '  ' + histT(s.slice(m + 1)); }
+    if ((m = /^(.+)（([^（）]+)）$/.exec(s)) && E[m[1]] && E[m[2]]) return E[m[1]] + ' (' + E[m[2]] + ')';
+    return G.T(s);
+  }
+  HIST.setup({ key: 'midnightcall', T: histT, fmt: function (t) { var k = parse(t); return html(k, k.length); }, blocked: function () { return !!rp || !$('modal').classList.contains('hidden'); }, sound: function () { SND.init(); SND.play('page'); }, right: 108, top: 5, h: 30,
+    name: function (n) { if (G.lang !== 'en') return n; var m = /^(.+)（(.*)）$/.exec(n); return m && !(window.I18N_EN || {})[n] ? T(m[1]) + ' (' + T(m[2]) + ')' : T(n); } });
 
   // ---------------------------------------------------------------- render loop
   var last = 0;
@@ -232,6 +248,7 @@
   G.staticFx = async function (ms, amt) { G.fx.static = amt || 1; SND.play('static'); await G.wait(ms || 400); G.fx.static = 0; };
   G.toast = function (msg) { if (rp) return; var t = $('toast'); t.textContent = T(msg); t.classList.remove('hidden'); t.style.animation = 'none'; void t.offsetWidth; t.style.animation = ''; clearTimeout(G._tt); G._tt = setTimeout(function () { t.classList.add('hidden'); }, 2300); };
   G.caption = async function (main, sub, ms) {
+    if (G.ep) HIST.head((sub ? sub + '　' : '') + main.replace(/\n/g, '　'));
     if (rp) return;
     var c = $('caption'); c.innerHTML = (sub ? '<small>' + sub + '</small>' : '') + T(main); c.classList.remove('hidden');
     await G.wait(ms || 2200); c.classList.add('hidden');
@@ -384,6 +401,7 @@
     if (opt.ref && !rp && G._unseen) opt.ref.forEach(function (c) { if (!(c.charAt(0) === '!' ? G.flag(c.slice(1)) : G.hasClue(c))) G._unseen(c, text); });   // for the tests: a line that leans on something the player never saw
     var id = hash((who || '') + '|' + text);
     if (who && G.PEOPLE[who] && G.st && !(who in G.st.people)) G.st.people[who] = '';
+    if (G.ep && !opt.nolog) { if (!who && !opt.label) HIST.narr(text); else if (/心の声/.test(opt.label || '')) HIST.inner(text); else HIST.line(opt.label || (G.CHARS[who] ? G.CHARS[who].name : who) + (opt.via ? '（' + opt.via + '）' : ''), text); }
     if (rp) later = function () { $('dialog').classList.remove('compact'); app.classList.add('talking'); setFace(who, opt); $('line').innerHTML = html(parse(T(text)), 9999); };
     if (replay('s', id)) return Promise.resolve();
     hideChoices(); $('dialog').classList.remove('compact'); app.classList.add('talking');
@@ -429,7 +447,22 @@
   var GUARD = 380;
   function openBox(row) { var box = $('choices'); box.innerHTML = ''; box.classList.remove('hidden'); app.classList.add('choosing'); var t0 = Date.now(); return { box: box, calm: function () { return Date.now() - t0 >= GUARD; } }; }
   // half: two or more such options in a row stand side by side
-  G.choose = function (opts, q) {
+  var PLAIN = /^(手がかりを見せる|もどる|答えを選ぶ|手帳を見る|ハガキ.*|タイトルへ戻る|.*\{0\}.*)$/;   // buttons that are not part of the story
+  G.choose = async function (opts, q, ask) {
+    var i = await choose0(opts, q), o = opts[i], t = o && (o.text || o);
+    if (t && G.ep && !PLAIN.test(t) && !/\bback\b/.test(o.cls || '') && !(o.half && o.cls === 'done')) { if (ask || q) HIST.narr(ask || q); HIST.chose(t); }
+    return i;
+  };
+  // a fork of the story: the ways part here, and the one not taken is remembered as not seen
+  // the way taken at a fork, in this episode or an earlier one: 1, 2, or 0 when it is not known
+  G.way = function (id) { return (G.st.flags.w || {})[id] || 0; };
+  G.fork = async function (id, q, opts) {
+    var s = HIST.seen(id); G.prompt(q); function tag() { $('speaker').innerHTML = '<span class="forktag">' + esc(T('分かれ道')) + '</span>'; }
+    if (!rp) { tag(); SND.play('page'); }
+    var i = await choose0(opts.map(function (w, k) { return { text: w, cls: 'fork', tag: !s.length ? '' : s.indexOf(k) >= 0 ? '見た道' : 'まだ見ていない道' }; }));
+    $('speaker').textContent = ''; HIST.fork(id, q, i, opts); G.st.flags.w = Object.assign({}, G.st.flags.w); G.st.flags.w[id] = i + 1; return i;
+  };
+  function choose0(opts, q) {
     return act('c', opts.length, function () {
       var P = openBox(), box = P.box, row = null;
       if (q) { var d = document.createElement('div'); d.className = 'q'; d.textContent = T(q); box.appendChild(d); }
@@ -446,7 +479,7 @@
         revealChoices();
       });
     });
-  };
+  }
   // the two helpers under every deduction: the notebook and a listener's postcard
   function helpers() { return [{ text: '手帳を見る', cls: 'done', half: true }, { text: tf('ハガキ（残り{0}枚）', G.st.hints), cls: 'done', half: true }]; }
   function helperRow(box, done) {
@@ -624,6 +657,7 @@
         var items = [
           { t: tf('音：{0}', T(SND.isOn() ? 'オン' : 'オフ')), f: function () { SND.setOn(!SND.isOn()); saveOpts(); closeModal(null); } },
           { t: tf('文字の速さ：{0}', T(G.speed > 30 ? 'ゆっくり' : G.speed < 20 ? 'はやい' : 'ふつう')), f: function () { G.speed = G.speed > 30 ? 12 : G.speed < 20 ? 28 : 42; saveOpts(); closeModal(null); } },
+          { t: 'これまでの文章を読み返す', f: function () { closeModal(null); HIST.open(); } },
           { t: 'セーブする', f: function () { closeModal(null); G.saveMenu(); } },
           { t: '手帳を見る', f: function () { closeModal(null); G.notebook({ free: true }); } },
           { t: G.lang === 'en' ? '言語：English' : '言語：日本語', f: function () { G.setLang(G.lang === 'en' ? 'ja' : 'en'); G.applyStatic(); closeModal(null); G.toast('言語を切り替えました'); } },
@@ -951,7 +985,7 @@
   // a moment with no puzzle in it: the player only decides how Ruka behaves. opts: [[button, [who, line, options], ...], ...]
   G.mood = async function (q, opts) {
     G.prompt(q);
-    var i = await G.choose(opts.map(function (o) { return o[0]; }));
+    var i = await G.choose(opts.map(function (o) { return o[0]; }), null, q);
     for (var k = 1; k < opts[i].length; k++) {
       var l = opts[i][k];
       if (l[0] === 'think') await G.say('ruka', l[1], { label: '汐見ルカ（心の声）' }); else await G.say(l[0], l[1], l[2]);
@@ -1140,7 +1174,7 @@
     }
     $('hud-title').textContent = T('ミッドナイト・コール');
     $('modal-close').textContent = T('とじる');
-    $('menu-btn').setAttribute('aria-label', T('メニュー')); $('save-btn').textContent = T('セーブ');
+    $('menu-btn').setAttribute('aria-label', T('メニュー')); $('save-btn').textContent = T('セーブ'); HIST.label();
   };
   // copyright holder: change in this one place
   G.COPYRIGHT_HOLDER = 'Team Nishitsuji';
@@ -1149,6 +1183,20 @@
   // an episode whose story has been rewritten can't go on from the middle of the old one: say so, and begin again
   function isOld(ep, st) { return (st.rev || 1) !== (ep.rev || 1); }
   function rewritten(ep) { return G.listModal(ep.title, [{ text: 'はじめから', desc: 'この話は、筋を書き直しました。前の記録のつづきからは遊べないので、最初からになります。' }]); }
+  // a finished episode: from the first line, from a fork, or only to read. Gives null for going back
+  async function again(ep, st) {
+    for (;;) {
+      var list = [], go = [];
+      if (st && st.chapter !== 'end') { list.push({ text: 'つづきから', desc: st.mid && st.mid === st.chapter ? '調査の途中から再開します' : '章のはじめから再開します' }); go.push({ st: st }); }
+      list.push({ text: 'はじめから' }); go.push({});
+      (ep.forks || []).forEach(function (f) { var r = G.forkRec(f.id); if (!r) return; list.push({ text: '分かれ道から', tag: HIST.seen(f.id).length >= f.ways ? 'どちらの道も見た' : 'まだ見ていない道があります', desc: f.name }); go.push({ rec: r }); });
+      if (HIST.has(ep.id)) { list.push({ text: '前に読んだ文章を読み返す' }); go.push('read'); }
+      var c = await G.listModal(ep.title, list, st && st.chapter !== 'end' ? 'はじめから、または分かれ道から遊ぶと、途中の記録は書きかわります。' : null);
+      if (c === null || c === undefined) return null;
+      if (go[c] === 'read') { await new Promise(function (r) { HIST.onclose = r; if (!HIST.open(ep.id)) r(); }); continue; }
+      return go[c];
+    }
+  }
   G.boot = function () {
     // first launch: choose the language before anything else
     var chosen = null; try { chosen = localStorage.getItem('midnightcall.lang'); } catch (e) { }
@@ -1183,6 +1231,7 @@
       } b.innerHTML = esc(T(ep.title)) + '<small>' + esc(T(ep.sub)) + (saved && saved.chapter ? T(isOld(ep, saved) ? '　（書き直しました）' : '　（つづきから）') : G.isCleared(ep.id) ? T('　（クリア済み）') : '') + '</small>';
       b.onclick = async function () {
         var st = saved && saved.chapter ? saved : null;
+        if (G.isCleared(ep.id) && !(st && isOld(ep, st))) { m.style.display = 'none'; var g = await again(ep, st); m.style.display = ''; if (!g) return; if (g.rec) start(ep, JSON.parse(g.rec.base), g.rec); else start(ep, g.st || G.fresh(ep.rev)); return; }
         if (st && isOld(ep, st)) { m.style.display = 'none'; var go = await rewritten(ep); m.style.display = ''; if (go !== 0) return; st = null; }
         if (st) {
           m.style.display = 'none';
@@ -1191,7 +1240,7 @@
           if (c === null || c === undefined) return;
           if (c === 1) st = null;
         }
-        start(ep, st || G.newState(ep.rev));
+        start(ep, st || G.fresh(ep.rev));
       };
       m.appendChild(b);
     });
@@ -1202,7 +1251,7 @@
         var c = await G.listModal('セーブから再開', all.map(function (s, i) { var t = s ? slotText(s) : null; return { text: (i + 1) + T('．') + T(t ? t.text : '（空き）'), tag: t ? t.tag : '', desc: t ? t.desc : '', off: !s }; }), 'ここから始めると、その話の「つづきから」も、この場面からになります。');
         m.style.display = ''; var s = c === null || c === undefined ? null : all[c]; if (!s) return;
         var ep = G.EPISODES.filter(function (e) { return e.id === s.ep; })[0]; if (!ep) return; var base = JSON.parse(s.base);
-        if (isOld(ep, base)) { m.style.display = 'none'; var go = await rewritten(ep); m.style.display = ''; if (go === 0) start(ep, G.newState(ep.rev)); return; }
+        if (isOld(ep, base)) { m.style.display = 'none'; var go = await rewritten(ep); m.style.display = ''; if (go === 0) start(ep, G.fresh(ep.rev)); return; }
         start(ep, base, s);
       };
       m.insertBefore(lb, lg.nextSibling);
@@ -1222,6 +1271,7 @@
       openRead(ep.id); SND.init(); SND.ambient(true); m.remove(); app.classList.remove('title');
       G.ep = ep.id; G.chapters = ep.chapters; G.CHARS = ep.chars; G.PEOPLE = ep.people; G.CLUES = ep.clues;
       if (log && log.scene && log.scene[0] !== 'title') G.setScene(log.scene[0], log.scene[1]); else G.setScene('black', {});
+      if (st.chapter) HIST.resume(ep.id, st.hn, log && log.slot); else HIST.begin(ep.id); HIST.show(true); HIST.label();
       G.st = st; G.seen = st.seen || (st.seen = {}); G.drawSignal(); G.setTime(st.time || ep.startTime || '23:30'); G.setOnAir(!!st.onAir);
       G.run(st.chapter, log);
     }
@@ -1230,10 +1280,10 @@
   G.result = async function (thanks) {
     var m = G.st.mistakes, h = G.st.hintsUsed;
     var rank = (m === 0 && h === 0) ? 'S　名DJ' : (m <= 2 ? 'A　敏腕DJ' : (m <= 5 ? 'B　新人DJ' : 'C　見習いDJ'));
-    await G.n(tf('【結果】\n推理のミス：{0}回\nハガキ（ヒント）：{1}枚\n手がかり：{2} / {3}\n\nランク：{4}', m, h, G.st.clues.length, Object.keys(G.CLUES).length, T(rank)));
-    await G.n(thanks);
-    G.clearSave();
-    await G.choose(['タイトルへ戻る']);
+    await G.n(tf('【結果】\n推理のミス：{0}回\nハガキ（ヒント）：{1}枚\n手がかり：{2} / {3}\n\nランク：{4}', m, h, G.st.clues.length, Object.keys(G.CLUES).length, T(rank)), { nolog: true });
+    await G.n(thanks, { nolog: true });
+    G.clearSave(); HIST.flush();
+    await choose0(['タイトルへ戻る']);
     location.reload();
   };
   // the picture left over from the chapter before, without its people and other live parts
@@ -1243,10 +1293,11 @@
     if (fromId) G.chapters.forEach(function (c, i) { if (c.id === fromId) idx = i; });
     for (var i = idx; i < G.chapters.length; i++) {
       var C = G.chapters[i];
-      if (G.st.chapter !== C.id) { G.st.mid = null; }
+      if (G.st.chapter !== C.id) { G.st.mid = null; HIST.head(C.title); }
       G.st.chapter = C.id; G.save();
       rec = { base: JSON.stringify(G.st), log: [], scene: [G.scene, plain(G.sceneState)] }; if (rp) endReplay();
       if (log && log.log && log.log.length) { rp = { log: log.log, i: 0, otherLang: log.lang !== G.lang }; SND.hush = true; app.classList.add('loading'); }
+      if (C.fork && !G.st.mid) HIST.keep(C.fork, JSON.stringify({ ep: G.ep, ch: C.id, title: C.title || '', time: G.st.time, clues: G.st.clues.length, at: 0, lang: G.lang, scene: rec.scene, base: rec.base, log: [] }));
       log = null;
       if (C.id === 'end') G.markCleared(G.ep);
       G.setTitle(C.title || 'ミッドナイト・コール');

@@ -53,10 +53,19 @@
     G.setScene('booth', { onAir: false, time: '23:50', lampLit: false });
     await G.caption('2000年1月22日（土）　23:50', 'A PROMISE', 2200);
     G.person('ruka'); G.person('haru'); G.person('koga'); G.person('sengoku');
+    if (G.way('mc3') === 1) {
+      await say('haru', 'たばこ屋の千代さんから、ハガキが来てますよ。「ラジオの声が変だったって、みんなに笑われたわ」ですって。');
+    }
+    if (G.way('mc3') === 2) {
+      await say('haru', '……白石学さんから、短い手紙が来てました。「あの曲の名前を、言わせてくれて、ありがとう」って。');
+    }
     await say('haru', '聞いてください。昨日、局長の指が動いたんです。わたしがハガキを読んでたら、ちょっとだけ。');
     await say('ruka', '……ほんとに？');
     await say('haru', 'ほんとです。……あ、それと、木曜に、千石船長から電話がありました。');
     await say('haru', '「土曜の放送のあと、灯台に寄る。96年の秋のことを話す」って。');
+    if (G.way('mc2') === 2) {
+      await say('ruka', '（「いつでも、聴いてます」。……桟橋で言ったことを、船長は覚えていてくれた）', { label: '汐見ルカ（心の声）' });
+    }
     G.clue('e4_call');
     await talk('koga', '船長が局に来るなんて、何年ぶりだ。……海の話しかしねえ人が、何を話すつもりなんだか。');
     await think('（1996年の秋。夜光虫が……浜野澪さんが、海で亡くなった秋）');
@@ -196,6 +205,9 @@
     await n('……誰も、いない。');
     await say('yasu', '船長！ ……おい、船長！');
     await n('ヤスさんは裏口を開けて、暗い海に向かって叫んだ。答えたのは、波の音だけだった。');
+    if (G.way('mc2') === 1) {
+      await n('ヤスさんは、三回呼んで、三回待った。');
+    }
     await n('小屋の電話で、ヤスさんは駐在を呼んだ。受話器を持つ手が、ふるえていた。');
     await n('【小屋を調べる】\n気になる所をタップして、調べよう。光っていない所にも、何かあるかもしれない。');
     function missing0() { return KEY0.filter(function (k) { return !G.hasClue(k); }); }
@@ -747,12 +759,35 @@
     await say('iseki', '言えねえ。……おれは、あの人の土地で商売してるんだ。この店も、あの物置も。');
     await say('iseki', '船長の手帳には、書いてあった。破れたページにな。……そのページは、おれが燃やした。悪い。');
     await say('sengoku', '……わしが、話す。……熱が、下がったらな。……今度は、わしの口で。', { label: '千石船長（担架の上から）' });
+  }
+
+  // =================================================================== a fork: whose voice tells the town
+  async function chDawn() {
+    G.hintFn = null;
     G.setTime('30:50'); G.setOnAir(true); SND.play('onair');
     G.setScene('booth', { onAir: true, time: '30:50', lampLit: true });
     await n('灯台に戻ると、ハルが放送席から、ふらふらと立ち上がった。声は、すっかりかれていた。');
     await say('haru', '……おかえりなさい。無音は、出してません。一秒も。');
     await say('koga', '……上出来だ。', { via: 'トークバック' });
-    await say('ruka', 'おはようございます。霧ヶ浦灯台FMです。千石船長は、見つかりました。生きています。', { label: '汐見ルカ（ON AIR）' });
+    if (G.way('mc1') === 2) {
+      await say('koga', '俺とルカは、一度、出したがな。30秒。', { via: 'トークバック' });
+    }
+    await n('朝の放送まで、あと1分。原稿は、一行もない。');
+    if (await G.fork('mc4', '船長が見つかったことを、誰の声で伝えよう。', ['ひと晩しゃべり続けた、ハルの声で', '帰ってきた、自分の声で']) === 0) {
+      await say('ruka', 'ハルちゃん。……このまま、あなたが伝えて。');
+      await say('haru', 'え。……わ、わたしですか!? 声、がらがらですよ。');
+      await say('ruka', 'ひと晩じゅう、みんなが聴いてた声だから。');
+      await n('ハルは水をひと口飲んで、マイクの前にすわりなおした。');
+      await say('haru', 'お、おはようございます。霧ヶ浦灯台FMです。……千石船長は、見つかりました。生きて、います！', { label: '真壁ハル（ON AIR）' });
+      await n('最後のひとことで、声がひっくり返った。ガラスの向こうで、古賀さんが、下を向いて鼻をこすった。');
+      await n('ハルが、マイクをこちらへ、そっと寄せた。続きは、ルカの番だ。');
+    } else {
+      await say('ruka', 'ありがとう。……代わるね。');
+      await say('haru', 'はい。……どうやって終わればいいか、わからなくて。朝まで、しゃべっちゃいました。');
+      await n('ハルは床にぺたんとすわって、そのまま、ひざをかかえた。');
+      await say('ruka', 'おはようございます。霧ヶ浦灯台FMです。千石船長は、見つかりました。生きています。', { label: '汐見ルカ（ON AIR）' });
+      await n('足もとで、小さな寝息が聞こえはじめた。ルカは、声を少しだけ落とした。');
+    }
     await G.mood('船長を物置に隠していた人のことを、どう話そう。', [
       ['名前を言う', ['ruka', '船長を連れていったのは、峠の井関さんです。……助けを呼べなかった。でも、ひと晩じゅう船長を温めていたのも、井関さんでした。', { label: '汐見ルカ（ON AIR）' }], [null, '何本か、電話が鳴った。怒った声もあった。「井関に、店は見といてやると伝えて」という声もあった。']],
       ['名前は言わない', ['ruka', '船長は、ある人に連れていかれました。その人は助けを呼べなくて、でもひと晩じゅう、船長を温めていました。', { label: '汐見ルカ（ON AIR）' }], [null, '電話は鳴らなかった。……しばらくして、一枚だけ、ファックスが届いた。「その人にも、あったかいものを」。']]
@@ -772,6 +807,7 @@
   G.registerEpisode({
     id: 'ep4', rev: 2, title: '第4話　周波数のアリバイ', sub: '放送のあとに来るはずの船長が、来なかった', startTime: '23:50',
     chars: CHARS, people: PEOPLE, clues: CLUES,
+    forks: [{ id: 'mc4', name: '朝の放送を始める前', ways: 2 }],
     chapters: [
       { id: 'open', title: '約束', fn: chOpen },
       { id: 'walk', title: '岬の小道', fn: chWalk },
@@ -780,7 +816,8 @@
       { id: 'search', title: '調査', fn: chSearch },
       { id: 'noise', title: 'ノイズを拾え', fn: chNoise },
       { id: 'onair', title: 'ON AIR推理', fn: chOnair },
-      { id: 'end', title: 'エピローグ', fn: chEnd }
+      { id: 'hill', title: '雪の坂', fn: chEnd },
+      { id: 'end', title: 'エピローグ', fn: chDawn, fork: 'mc4' }   // 'end' is the one that counts as cleared
     ]
   });
 })();

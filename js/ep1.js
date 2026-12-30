@@ -955,6 +955,35 @@
     await say('haru', '……降りてきます。', { via: 'インターホン' });
     await say('haru', '局長は、ちゃんと降りてきます。私、ずっと手を握ってますから。……あったかいんです。ずっと、あったかいんです。', { via: 'インターホン' });
     await n('久遠は何も言わず、両手で顔を覆った。');
+  }
+
+  // =================================================================== a fork: how the night's last minute is spent
+  async function chLast() {
+    G.hintFn = null; G.setTime('26:09'); G.setOnAir(true); G.setScene('booth', { onAir: true, time: '26:09', lampLit: true });
+    await n('番組の終わりまで、あと少し。ガラスの向こうで、古賀さんが、指を一本立てた。……残り、1分。');
+    await say('ruka', '（この夜を、どう終えよう）', { label: '汐見ルカ（心の声）' });
+    if (await G.fork('mc1', '残り1分を、どう使おう。', ['夜光虫さんのハガキを、もう一枚読む', '何も流さず、無音にする']) === 0) {
+      await say('ruka', '……最後に、一枚だけ、ハガキを読ませてください。1995年に届いた、ペンネーム「夜光虫」さんから。', { label: '汐見ルカ（ON AIR）' });
+      SND.play('page');
+      await n('ルカは、綴じたファイルを開いた。四年ぶりに、電波に乗る言葉だった。');
+      await say('ruka', '「潮が名前を呼ぶ夜、少女は灯台の灯を数えた。ひとつ、ふたつ、みっつ。数え終わるまでに、あの人は帰ってくると信じて」', { label: '汐見ルカ（ON AIR）' });
+      await say('ruka', 'これを書いたのは、「夜光虫」さんです。……ほかの、誰でもありません。', { label: '汐見ルカ（ON AIR）' });
+      await n('久遠の肩が、小さくふるえた。顔は、上げなかった。');
+      await say('haru', '局長のそばに、ラジオを置きました。……きっと、聞こえてます。', { via: 'インターホン' });
+      await say('ruka', '夜光虫さん。遅くなって、ごめんなさい。', { label: '汐見ルカ（ON AIR）' });
+    } else {
+      await say('ruka', '古賀さん。30秒だけ、音を止めてください。');
+      await say('koga', '……無音は、放送事故だぞ。', { via: 'トークバック' });
+      await say('ruka', 'はい。……今夜だけ、事故にしてください。');
+      await n('古賀さんは、しばらくルカを見ていた。それから、うなずいた。');
+      await say('ruka', '名前を消された人と、いま眠っている人のために。……30秒だけ、何も流しません。', { label: '汐見ルカ（ON AIR）' });
+      await G.wait(2600);
+      await n('波の音がした。霧の奥で、どこかの船の鐘が、ひとつ鳴った。');
+      await G.wait(1600);
+      await n('受付の電話は、一本も鳴らなかった。……誰も、ラジオを切らなかった。');
+      await say('haru', '局長の、息の音が聞こえます。……ちゃんと、聞こえます。', { via: 'インターホン' });
+      await n('30秒が、過ぎた。');
+    }
     await say('ruka', '……霧ヶ浦灯台FM『ミッドナイト・コール』。お相手は、汐見ルカでした。', { label: '汐見ルカ（ON AIR）' });
     await say('ruka', 'この灯台の灯は、今夜も消えません。', { label: '汐見ルカ（ON AIR）' });
     G.setOnAir(false); SND.play('onair');
@@ -1003,6 +1032,7 @@
   G.registerEpisode({
     id: 'ep1', rev: 2, title: '第1話　午前零時の予告電話', sub: '灯台FMの生放送中、予告どおりに灯台守が倒れた', startTime: '23:30',
     chars: CHARS, people: PEOPLE, clues: CLUES,
+    forks: [{ id: 'mc1', name: '放送の、最後の1分', ways: 2 }],
     chapters: [
     { id: 'open', title: 'オープニング', fn: chOpen },
     { id: 'kyokkan', title: '曲間タイム', fn: chKyokkan },
@@ -1011,6 +1041,7 @@
     { id: 'search', title: '調査', fn: chSearch },
     { id: 'noise', title: 'ノイズを拾え', fn: chNoise },
     { id: 'onair', title: 'ON AIR推理', fn: chOnair },
+      { id: 'last', title: '最後の1分', fn: chLast, fork: 'mc1' },
     { id: 'end', title: 'エピローグ', fn: chEnd }
   ]
   });

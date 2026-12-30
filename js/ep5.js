@@ -61,6 +61,12 @@
       spots: [
         { id: 'yasu', x: 132, face: 1, r: [139, 78, 14, 26], mark: [146, 76], run: async function () {
           await say('yasu', 'よう、ルカちゃん。今夜の特集、澪ちゃんの話を読むんだってな。網を繕いながら聴くよ。');
+    if (G.way('mc4') === 1) {
+      await say('yasu', 'この前の朝の、ハルちゃんの声な。……沖で聴いて、みんな、泣いちまったよ。');
+    }
+    if (G.way('mc4') === 2) {
+      await say('yasu', 'この前の朝、ラジオから寝息が聞こえたって、港で評判だぞ。ありゃ、ハルちゃんか？');
+    }
           await drums();
         } },
         { id: 'car', x: 222, face: 1, r: [232, 80, 54, 20], mark: [258, 80], run: async function () {
@@ -603,10 +609,30 @@
     await say('narumi', '……あれから、土曜の夜はラジオをつけないことにしていた。あの子の声が、出てきそうでな。');
     await n('坂の下から、車の灯りが近づいてきた。鷺沼だった。');
     await say('saginuma', '船長の話は、病院で全部書き取ってきた。……鳴海。その紙袋を、見せてもらう。');
-    G.setOnAir(true); G.setScene('booth', { onAir: true, time: '26:20', lampLit: true });
+  }
+
+  // =================================================================== a fork: whose voice reads the last line
+  async function chLine() {
+    G.hintFn = null; G.setOnAir(true); G.setScene('booth', { onAir: true, time: '26:20', lampLit: true });
     G.setTime('26:20');
-    await onair('最後に、間宮先生に、澪さんの物語の最後の一行を読んでいただきます。');
-    await say('mamiya', '「灯は、数える人がいるかぎり、消えない」', { label: '間宮先生（ON AIR）' });
+    await n('特集「夜光虫」も、もうすぐ終わる。澪さんの物語は、あと一行を残すだけになった。');
+    if (await G.fork('mc5', '最後の一行を、誰の声で届けよう。', ['間宮先生、ひとりの声で', '電話の向こうの、みんなの声で']) === 0) {
+      await onair('最後に、間宮先生に、澪さんの物語の最後の一行を読んでいただきます。');
+      await n('先生は、原稿を開かなかった。水仙を一輪、マイクのとなりに置いた。');
+      await say('mamiya', '「灯は、数える人がいるかぎり、消えない」', { label: '間宮先生（ON AIR）' });
+      await n('声は、最後まで、まっすぐだった。読み終えてから、先生は静かに目を閉じた。');
+    } else {
+      await say('ruka', '澪さんの物語の、最後の一行です。……今夜は、聴いているみなさんの声を、お貸しください。', { label: '汐見ルカ（ON AIR）' });
+      await n('電話の灯りが、ひとつ、またひとつとともった。ハルが、順番に線をつないでいく。');
+      await say('mamiya', '「灯は」', { label: '間宮先生（ON AIR）' });
+      await say('yasu', '「……数える人が」', { via: '電話' });
+      await n('「いるかぎり」', { label: '磯村凪（電話）' });
+      await n('「いるかぎり」。……源さんも、いっしょに言ってるわよ、きっと。', { label: '千代さん（電話）' });
+      await say('sengoku', '「……消えない」', { via: '電話' });
+      await n('少しずつずれて、重なって、もう一度。');
+      await n('「灯は、数える人がいるかぎり、消えない」', { label: '霧ヶ浦のみんな' });
+      await n('間宮先生は、マイクの前で、何度もうなずいていた。');
+    }
     G.song('潮騒のワルツ', 194);
     G.setScene('sea1996', { drums: false, figure: false, cabinLit: false });
     await n('ワルツが、霧の海へ流れていく。');
@@ -623,6 +649,12 @@
     await n('一週間後の土曜の夜。曲の合間に、ルカは灯室に上った。');
     await n('テープは、無傷で戻ってきた。あの夜の30分は、ちゃんと残っている。');
     await n('船長は病院のベッドで、井関は取調室で、それぞれ最初から話しなおしているという。船長の枕もとには、欠けた湯のみが置いてあるそうだ。');
+    if (G.way('mc5') === 1) {
+      await n('間宮先生は、澪さんの物語を、ぜんぶ清書して局に届けてくれた。表紙には、「作・浜野澪」とあった。');
+    }
+    if (G.way('mc5') === 2) {
+      await n('あの夜から、24時30分になると、窓を開けて灯を数える家がふえたそうだ。二分遅れても、誰も苦情は言わない。');
+    }
     await say('koga', '腰をさすりながら針を落とす技術屋なんて、締まらねえな。', { label: '古賀鉄郎（階段の下から）' });
     await n('きのう、局に鷺沼からハガキが届いた。リクエスト曲の欄は、空白だった。');
     await n('「三年前の記事の時刻は、訂正された。あんたの責任じゃない。夜中におれの仕事を増やすな。鷺沼」');
@@ -648,6 +680,7 @@
   G.registerEpisode({
     id: 'ep5', rev: 2, title: '最終話　夜光虫', sub: '1996年の秋、あの船にいた「もう一人」', startTime: '23:30',
     chars: CHARS, people: PEOPLE, clues: CLUES,
+    forks: [{ id: 'mc5', name: '最後の一行を、読む前', ways: 2 }],
     chapters: [
       { id: 'open', title: '申し出', fn: chOpen },
       { id: 'onair1', title: '特集「夜光虫」', fn: chOnair1 },
@@ -656,6 +689,7 @@
       { id: 'search', title: '調査', fn: chSearch },
       { id: 'noise', title: 'ノイズを拾え', fn: chNoise },
       { id: 'onair', title: 'ON AIR推理', fn: chOnair },
+      { id: 'line', title: '最後の一行', fn: chLine, fork: 'mc5' },
       { id: 'end', title: 'エピローグ', fn: chEnd }
     ]
   });

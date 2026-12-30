@@ -111,6 +111,12 @@
     await say('koga', '回線よし。……いけ、ルカ。', { via: '中継回線' });
     await say('ruka', 'こんばんは。大みそかの『ミッドナイト・コール』、今夜は霧ヶ浦港から生中継でお届けします。お相手は汐見ルカです。', { label: '汐見ルカ（ON AIR）' });
     await say('ruka', '病院のラジオでも、聴こえているといいな。……千景さん、港は今夜もにぎやかですよ。', { label: '汐見ルカ（ON AIR）' });
+    if (G.way('mc1') === 1) {
+      await say('ruka', '「夜光虫」さんのハガキを、また読んでほしい。……そんなお便りが、この二週間、たくさん届いています。', { label: '汐見ルカ（ON AIR）' });
+    }
+    if (G.way('mc1') === 2) {
+      await say('ruka', 'あの夜の、30秒の無音。「はじめて、うちの時計の音を聴きました」と、お便りをもらいました。', { label: '汐見ルカ（ON AIR）' });
+    }
     await say('ruka', 'もうすぐ1999年が終わります。0時になったら、港の船がいっせいに汽笛を鳴らしますよ。', { label: '汐見ルカ（ON AIR）' });
     G.setTime('23:40'); G.patchScene({});
     await say('ruka', 'ハガキを読みましょう。ペンネーム「港の猫」さん。「今年もいろいろありましたが──」', { label: '汐見ルカ（ON AIR）' });
@@ -679,6 +685,42 @@
     G.setOnAir(false); SND.play('onair');
   }
 
+  // =================================================================== a fork: whose side to wait at until morning
+  async function chWait() {
+    G.hintFn = null; G.setTime('27:20'); G.setOnAir(false);
+    G.setScene('pier', { camX: 0, rx: 60, dir: 1, npcs: [{ x: 96, look: 'yasu' }, { x: 136, look: 'sengoku', dir: 1 }] });
+    await n('放送は終わった。組合長が目を覚ますまで、まだ何時間かある。霧の中に、背中が二つ見えた。');
+    await n('倉庫の前に、鍵を握ったままのヤスさん。桟橋の端に、海を見ている千石船長。');
+    if (await G.fork('mc2', '夜明けまで、どちらのそばにいよう。', ['ヤスさんと、倉庫の戸を閉めに行く', '千石船長と、桟橋の端に立つ']) === 0) {
+      await say('yasu', 'ルカちゃん。……戸を、閉めなきゃならねえんだ。このままじゃ、魚がだめになっちまう。');
+      await say('yasu', 'でもよ。手が、動かねえんだ。');
+      await say('ruka', '一緒に行きます。');
+      G.setScene('freezer', { frost3: true, breath: true });
+      await n('冷凍庫の前で、ヤスさんは、大きく息を吸った。');
+      await say('yasu', '誰か、いるかあ！', { shake: true });
+      await n('返事はない。ヤスさんは中へ入って、奥の棚のうしろまで、ひとつずつ見て回った。');
+      await say('yasu', 'いねえな！ 閉めるぞ！', { shake: true });
+      await say('yasu', '……もう一回だけ、いいか。');
+      await say('ruka', 'はい。何回でも。');
+      await n('三回呼んで、三回待った。それから、ヤスさんは鍵をかけた。がちゃん、と重い音がした。');
+      await say('yasu', '合図が鳴っても、もう、それだけじゃ閉めねえ。おれが呼んで、おれが見て、それから閉める。……三回だ。');
+      await say('ruka', '（三回の霧笛のかわりに、三回の声。……この港の新しい年は、そうやって始まる）', { label: '汐見ルカ（心の声）' });
+    } else {
+      await n('船長は、ふり向かなかった。ルカは少しはなれて、となりに立った。');
+      await say('sengoku', '冷えるぞ。中に入っとれ。');
+      await say('ruka', '船長こそ。');
+      await n('船長は自分の船から毛布を一枚持ってきて、だまってルカに渡した。');
+      await say('sengoku', '……あんたの放送な。言い間違いが、多い。');
+      await say('ruka', 'すみません。');
+      await say('sengoku', '直さんでいい。あれが出ると、ああ、生きた人間がいま喋っとるんだ、と思う。……夜の海じゃ、それが助かる。');
+      await n('霧の中で、灯台の光が、ゆっくりと回った。');
+      await say('sengoku', '千景さんが起きたら……いや。起きる前に、言わにゃならんことが、あるんだがな。');
+      await say('ruka', 'いつでも、聴いてます。');
+      await say('sengoku', '……そうか。あんたは、そういう仕事だったな。');
+      await say('ruka', '（それきり、船長は黙った。波の音だけを、ふたりで聴いていた）', { label: '汐見ルカ（心の声）' });
+    }
+  }
+
   // =================================================================== 8. EPILOGUE
   async function chEnd2() {
     G.hintFn = null;
@@ -713,6 +755,7 @@
   G.registerEpisode({
     id: 'ep2', rev: 2, title: '第2話　霧笛が三度鳴る夜', sub: '年越しの港に、割れた霧笛が三度鳴った', startTime: '23:20',
     chars: CHARS, people: PEOPLE, clues: CLUES,
+    forks: [{ id: 'mc2', name: '放送のあと、夜明けまで', ways: 2 }],
     chapters: [
       { id: 'open', title: '大みそかの桟橋', fn: chOpen },
       { id: 'onair1', title: '年越し中継', fn: chOnair1 },
@@ -721,6 +764,7 @@
       { id: 'search', title: '調査', fn: chSearch },
       { id: 'noise', title: 'ノイズを拾え', fn: chNoise },
       { id: 'onair', title: 'ON AIR推理', fn: chOnair2 },
+      { id: 'wait', title: '夜明けまで', fn: chWait, fork: 'mc2' },
       { id: 'end', title: 'エピローグ', fn: chEnd2 }
     ]
   });
