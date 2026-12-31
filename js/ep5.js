@@ -543,11 +543,81 @@
     await say('ruka', '（……テープ。1996年。私は、今夜の電話で、まだ一度も言っていない）', { label: '汐見ルカ（心の声）' });
     await say('ruka', '鳴海さん。盗まれたのがテープだと、誰に聞きましたか。');
     await n('電話は、切れた。');
+  }
+
+  // =================================================================== a fork: wait for the morning, or not
+  async function chWait() {
+    G.hintFn = null; G.setTime('25:40'); G.setScene('phone', { lineLit: 0 });
     await say('haru', 'ルカさん、鷺沼さんに……！');
-    await say('ruka', 'うん。電話しておいて。……でも、朝まで待っていたら、あのテープは海の底だ。');
+    await say('ruka', 'うん。電話して。……病院に、いるはず。');
+    await n('鷺沼は、すぐに出た。ルカの話を、最後まで、だまって聴いた。');
+    await say('saginuma', '話はわかった。だが、夜中に踏みこめるだけの物が、まだない。朝いちばんで、おれが行く。', { via: '電話' });
+    await say('saginuma', '……それまでは、動くな。放送でも、名前を出すな。あんたの身が、あぶない。', { via: '電話' });
+    await n('受話器を置く。窓の外は、霧と、暗い海。夜明けまで、あと五時間。');
+    if (await G.fork('mcA', '時計は、25時40分。どうする？', ['鷺沼さんの言うとおり、朝まで待つ', 'いま、放送で話す']) === 0) return 'bad1';
+    await say('ruka', '……でも、朝まで待っていたら、あのテープは海の底だ。');
     await say('koga', 'なら、電波だ。……捨てられる前に、町じゅうに聴かせちまえ。', { label: '古賀鉄郎（廊下から）' });
     await say('ruka', '（新聞。……三年前、私が校閲した、あの記事）', { label: '汐見ルカ（心の声）' });
     await say('ruka', '……はい。これが、千景さんの言っていた「大事な話」です。');
+  }
+
+  // =================================================================== the last song before going on the air: a look round. One thing can be passed by
+  var LINE = ['放送を始める前に。', '受付の電話で待っていた人と、話す', 'ついたままの灯りに気づかず、放送を始める'];
+  async function chLines() {
+    var go = false; G.flag('e5_lines', true); G.setTime('25:45'); G.setOnAir(true);
+    if (!G.resumed()) {
+      G.setScene('subcon', SUB());
+      await say('koga', '長い曲を一枚、かけといた。……終わったら、本番だ。');
+      await n('曲が終わるまで、あと五分。始める前に、局の中を、もう一度だけ見ておこう。');
+    }
+    G.hintFn = function () { return G.flag('e5_line') ? { from: '霧の中の灯台', text: '準備は、できましたね。ルカさん、マイクの前へどうぞ！' } : { from: '眠れない郵便屋', text: '今夜は、電話がたくさん鳴っているでしょうね。……一本も、とりこぼしていませんか。' }; };
+    var locs = {
+      subcon: { name: '副調整室', scene: 'subcon', desc: '古賀さんが、曲をかけている。', state: SUB, spots: function () {
+        return [
+          { id: 'koga', r: [66, 30, 32, 32], mark: [82, 32], run: async function () { await say('koga', '卓のほうは、いつでもいい。……腰のほうは、聞くな。'); } }
+        ];
+      } },
+      phone: { name: '電話受付', scene: 'phone', desc: 'ハルの持ち場。玄関の横。', state: function () { return { lineLit: 2 }; }, spots: function () {
+        return [
+          { id: 'haru2', r: [58, 44, 32, 32], mark: [74, 46], run: async function () {
+            if (G.flag('e5_line')) { await say('haru', 'この線は、わたしが見てます。ぜったいに、切りません。'); return; }
+            await say('haru', '「続きは、まだか」って、電話が鳴りっぱなしです。……みんな、起きてるんですね。');
+          } },
+          { id: 'line', r: [108, 90, 20, 14], mark: [117, 92], run: async function () {
+            if (G.flag('e5_line')) { await n('三番目の灯りは、ついたままだ。……むこうで、船長が聴いている。'); return; }
+            await n('外線の灯りが、ひとつだけ、ついたままになっている。鳴ってはいない。……誰かが、切らずに、待っている。');
+            await say('haru', 'あ、それ。「もしもし」って言っても、息の音しかしなくて。……いたずらかなって。');
+            await n('ルカは、受話器を取った。静かな息。そのうしろで、かすかに、館内放送の声がした。……病院だ。');
+            await say('ruka', '灯台FMの、汐見ルカです。');
+            await say('sengoku', '…………千石だ。', { via: '電話' });
+            await say('sengoku', '話さにゃならんことが、ある。……だが、まだ、言葉にならん。', { via: '電話' });
+            await say('ruka', '船長。このあと、あの夜の記事を、放送で直します。……この線は、切らないでおきます。話したくなったら、いつでも。');
+            await say('sengoku', '……聴いとる。', { via: '電話' });
+            await say('ruka', 'ハルちゃん。この灯りだけは、消さないで。');
+            await say('haru', '……はい！');
+            G.flag('e5_line', true); HIST.fork('mcB', LINE[0], 0, LINE.slice(1)); G.st.flags.w = Object.assign({}, G.st.flags.w); G.st.flags.w.mcB = 1;
+          } }
+        ];
+      } },
+      guest: { name: 'ゲスト控室', scene: 'guest', desc: '間宮先生が待っている。', state: GUEST, spots: function () {
+        return [
+          { id: 'mamiya2', r: [30, 38, 32, 32], mark: [46, 40], run: async function () {
+            await say('mamiya', '澪は、待つのが上手な子だったよ。返事のこない電話も、切らずに、ずっと待っていた。');
+            await say('mamiya', '……言いたいことのある人ほど、だまっているものだからね。');
+          } }
+        ];
+      } },
+      booth: { name: '放送ブース', scene: 'booth', desc: 'ルカの持ち場。レコードの音楽が流れている。', state: function () { return { onAir: true, time: '25:45', lampLit: true }; }, spots: function () {
+        return [
+          { id: 'paper', r: [120, 80, 36, 30], mark: [138, 90], run: async function () { await n('鞄から、新聞の切り抜きを出して、机にひろげる。……三年前に、直せなかった記事。'); } },
+          { id: 'mic', r: [22, 46, 24, 38], mark: [34, 47], run: async function () {
+            await n('マイクの前。この椅子にすわったら、もう、放送が終わるまで立てない。');
+            go = (await G.choose(['放送を始める', 'もう少し、局の中を見る'])) === 0;
+          } }
+        ];
+      } }
+    };
+    await G.explore({ locs: locs, start: 'subcon', done: function () { return go; } });
   }
 
   // =================================================================== 7. ON AIR
@@ -584,7 +654,8 @@
     });
     await onair('直した記事を、読みます。「12日22時10分、浜野澪さんが海に落ちた。船には、船を借りた鳴海氏もいた。船は廃油のドラム缶を積んでおり、救難通報は、30分後だった」。', { flash: true });
     G.setScene('booth', { onAir: true, time: '26:00', lampLit: true });
-    SND.play('ring');
+    if (G.flag('e5_lines') && !G.flag('e5_line')) return 'bad2';
+    if (!G.flag('e5_line')) SND.play('ring');
     await say('haru', 'ルカさん……！ 病院からです。……千石船長が、出たいって。', { via: 'トークバック' });
     await say('ruka', '……つないで。');
     G.setScene('sea1996', { drums: true, figure: true });
@@ -674,13 +745,74 @@
     G.setScene('fogscape', { lit: true });
     await n('霧の向こうで、灯台の光が回っている。');
     await G.caption('ミッドナイト・コール　シーズン1　完', 'THE END', 3000);
-    await G.result('最後まで遊んでくれて、ありがとうございました。');
+    await G.result('最後まで遊んでくれて、ありがとうございました。', 'good');
+  }
+
+  // =================================================================== バッドエンド1　二十二時四十分
+  async function chBad1() {
+    G.hintFn = null;
+    await say('ruka', '……わかりました。朝まで、待ちます。');
+    G.setTime('25:55'); G.setOnAir(true); G.setScene('booth', { onAir: true, time: '25:55', lampLit: true });
+    await onair('特集「夜光虫」は、ここまでです。……今夜は、おつきあいくださって、ありがとうございました。');
+    await n('言いかけた言葉を、ひとつ、のみこんだ。それから、マイクの灯りが消えた。');
+    G.setOnAir(false); G.setTime('04:20'); G.setScene('fogscape', { lit: false });
+    await n('夜明け前。港のはずれで、小さな水音がひとつした。聞いた人は、いなかった。');
+    G.setTime('07:10'); G.setScene('phone', { lineLit: 0 }); SND.play('ring');
+    await say('saginuma', '……遅かった。家にも、車にも、テープはない。', { via: '電話' });
+    await say('saginuma', 'ハガキには「乗りこむ」と書いてあるだけだ。乗ったとは、書いてない。……鳴海は、笑っていたよ。', { via: '電話' });
+    await say('ruka', '船長は。');
+    await say('saginuma', '朝になって、熱がぶり返した。……ゆうべのうちなら、話せたかもしれん。すまない。', { via: '電話' });
+    await n('受話器を置いた。机の上に、新聞の切り抜きがある。22時40分。……その数字は、そのままだった。');
+    G.setTime('22:30'); G.setScene('lamproom', { body: false, lit: true, memoTaken: true, flower: false });
+    await G.caption('2000年3月25日（土）　22:30', 'THE LAST NIGHT', 2200);
+    await n('灯台と岬の土地は、鳴海不動産のものになった。今夜が、灯台FMの、最後の放送だ。');
+    await n('窓辺に、リスナーのハガキが一枚。「あの夜、何か言いかけましたよね。……ずっと、続きを待っています」');
+    SND.play('ring');
+    await say('haru', 'ルカさん！ 電話です、病院から！ ……千景さんが、目を、覚ましたって……！', { label: '真壁ハル（階段の下から）' });
+    G.setTime('22:40'); G.setScene('phone', { lineLit: 0 });
+    await say('chikage', '……ルカ。いま、何時？', { via: '電話' });
+    await n('受付の時計を、見上げた。');
+    await say('ruka', '……22時40分です。');
+    await say('chikage', '……あの記事は？', { via: '電話' });
+    await say('ruka', '……直せませんでした。');
+    await n('電話の向こうで、長い息がひとつ、聞こえた。');
+    G.setScene('fogscape', { lit: true });
+    await n('霧の向こうで、灯台の光が回っている。数えられるのは、今夜までだ。');
+    return await G.badEnd('bad1', 'mcA', '鳴海との電話のあと、「鷺沼さんの言うとおり、朝まで待つ」を選んだ。');
+  }
+
+  // =================================================================== バッドエンド2　つながらなかった電話
+  async function chBad2() {
+    G.hintFn = null; G.setOnAir(true); G.setScene('booth', { onAir: true, time: '26:00', lampLit: true });
+    await n('直した記事を読み終えて、待った。……「見た」という電話は、一本もなかった。');
+    await say('haru', 'ルカさん。ずっとついていた線が、ひとつ……いま、切れました。', { via: 'トークバック' });
+    await say('ruka', '（ずっと、ついていた。……誰の線？）', { label: '汐見ルカ（心の声）' });
+    G.setOnAir(false); G.setTime('26:03');
+    G.setScene('walk', { camX: 186, rx: -40, yasuX: 218, npcs: [{ x: 296, look: 'isomura', dir: -1 }, { x: 316, look: 'nagi', dir: -1 }, { x: 206, look: 'fisher', dir: 1 }, { x: 260, look: 'narumi', dir: -1 }] });
+    await n('──港の道。鳴海は、車のまわりの人たちを、ゆっくりと見まわした。');
+    await say('narumi', 'よくできた、お話でした。……それで、私があの船に乗っていたのを、見た人は？ ひとりでも、いるんですか。');
+    await say('yasu', '…………。');
+    await n('誰も、答えられなかった。手の中のラジオから、静かな音楽だけが流れていた。');
+    await n('車の扉が閉まった。鷺沼が坂の下に着いたとき、赤い尾灯は、もう霧の中だった。');
+    G.setTime('24:25'); G.setScene('cu_clipping', { first: false });
+    await G.caption('2000年2月5日（土）　24:25', 'ONE WEEK LATER', 2200);
+    await n('一週間後。新聞に、小さな記事がのった。「深夜ラジオのDJ、事故を脚色か」。……1996年の記事は、一行も、直っていない。');
+    G.setScene('phone', { lineLit: 0 }); SND.play('ring');
+    await say('saginuma', '船長に会ってきた。……あの夜、病院の廊下から、あんたの局にかけていたそうだ。二十分も、切らずにな。', { via: '電話' });
+    await say('saginuma', '「誰も、出なかった」。それだけ言って、また、だまっちまった。', { via: '電話' });
+    G.setScene('phone', { lineLit: -1 });
+    await say('ruka', '（……受付の、三番目の灯り。私は、その前を、通りすぎた）', { label: '汐見ルカ（心の声）' });
+    G.setScene('lamproom', { body: false, lit: true, memoTaken: true, flower: true });
+    await n('それからは、土曜の夜になると、灯をともす前に、受付の電話をぜんぶ見る。待っている人が、いないかどうか。');
+    await n('三番目の灯りは、あれから、一度もつかない。');
+    G.setScene('fogscape', { lit: true });
+    return await G.badEnd('bad2', 'mcB', '放送を始める前に、受付の電話でずっと待っていた線に、気づかなかった。', LINE);
   }
 
   G.registerEpisode({
     id: 'ep5', rev: 2, title: '最終話　夜光虫', sub: '1996年の秋、あの船にいた「もう一人」', startTime: '23:30',
     chars: CHARS, people: PEOPLE, clues: CLUES,
-    forks: [{ id: 'mc5', name: '最後の一行を、読む前', ways: 2 }],
+    forks: [{ id: 'mcA', name: '夜明けまで、あと五時間', ways: 2 }, { id: 'mcB', name: 'ON AIR推理の、曲が終わる前', ways: 2 }, { id: 'mc5', name: '最後の一行を、読む前', ways: 2 }],
     chapters: [
       { id: 'open', title: '申し出', fn: chOpen },
       { id: 'onair1', title: '特集「夜光虫」', fn: chOnair1 },
@@ -688,9 +820,14 @@
       { id: 'first', title: '推理', fn: chFirst },
       { id: 'search', title: '調査', fn: chSearch },
       { id: 'noise', title: 'ノイズを拾え', fn: chNoise },
+      { id: 'wait', title: '夜明けまで', fn: chWait, fork: 'mcA' },
+      { id: 'lines', title: '曲が終わるまで', fn: chLines, fork: 'mcB' },
       { id: 'onair', title: 'ON AIR推理', fn: chOnair },
       { id: 'line', title: '最後の一行', fn: chLine, fork: 'mc5' },
-      { id: 'end', title: 'エピローグ', fn: chEnd }
+      { id: 'end', title: 'エピローグ', fn: chEnd },
+      // the two other endings: only reached by name
+      { id: 'bad1', title: '朝', fn: chBad1 },
+      { id: 'bad2', title: '鳴らない電話', fn: chBad2 }
     ]
   });
 })();

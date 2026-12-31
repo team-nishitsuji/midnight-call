@@ -94,7 +94,7 @@
     if ((m = /^(.+)（([^（）]+)）$/.exec(s)) && E[m[1]] && E[m[2]]) return E[m[1]] + ' (' + E[m[2]] + ')';
     return G.T(s);
   }
-  HIST.setup({ key: 'midnightcall', T: histT, fmt: function (t) { var k = parse(t); return html(k, k.length); }, blocked: function () { return !!rp || !$('modal').classList.contains('hidden'); }, sound: function () { SND.init(); SND.play('page'); }, right: 108, top: 5, h: 30,
+  HIST.setup({ key: 'midnightcall', ends: [{ id: 'good', name: 'グッドエンド', title: '「二分遅れの灯」' }, { id: 'bad1', name: 'バッドエンド1', title: '「二十二時四十分」' }, { id: 'bad2', name: 'バッドエンド2', title: '「つながらなかった電話」' }], done: function () { return G.isCleared('ep5'); }, T: histT, fmt: function (t) { var k = parse(t); return html(k, k.length); }, blocked: function () { return !!rp || !$('modal').classList.contains('hidden'); }, sound: function () { SND.init(); SND.play('page'); }, right: 108, top: 5, h: 30,
     name: function (n) { if (G.lang !== 'en') return n; var m = /^(.+)（(.*)）$/.exec(n); return m && !(window.I18N_EN || {})[n] ? T(m[1]) + ' (' + T(m[2]) + ')' : T(n); } });
 
   // ---------------------------------------------------------------- render loop
@@ -1019,7 +1019,7 @@
         if (a.type === 'spot') {
           var key = G.scene + ':' + a.spot.id; var first = !G.seen[key]; G.seen[key] = true;
           if (await a.spot.run(first) === 'again') delete G.seen[key];   // not finished with this yet
-          if (cfg.beat && await cfg.beat()) enter(loc);
+          if (cfg.beat && await cfg.beat()) enter(loc); if (cfg.done && cfg.done()) break;
         } else if (a.type === 'move' && cfg.leave) {
           var lids = Object.keys(cfg.locs);
           if (lids.length === 1) { SND.play('door'); break; }
@@ -1256,6 +1256,9 @@
       };
       m.insertBefore(lb, lg.nextSibling);
     }
+    if (HIST.ends().length) {
+      var eb = document.createElement('button'); eb.id = 'ends-btn'; eb.innerHTML = esc(T('見た結末')) + '<small>' + HIST.ends().length + ' / 3</small>'; eb.onclick = async function () { m.style.display = 'none'; await HIST.showEnds(); m.style.display = ''; }; m.appendChild(eb);
+    }
     var nt = document.createElement('div'); nt.className = 'note'; nt.innerHTML = T('タップで文章を送ります。音が出ます。<br>遊ぶ時間のめやす：第1話 約30〜35分／第2〜5話 約20〜25分'); m.appendChild(nt);
     var cr = document.createElement('div'); cr.className = 'copyright'; cr.textContent = G.copyright(); m.appendChild(cr);
     app.appendChild(m);
@@ -1267,21 +1270,28 @@
       m.style.display = 'none';
       G.homeHint().then(function () { m.style.display = ''; });
     }
-    function start(ep, st, log) {
-      openRead(ep.id); SND.init(); SND.ambient(true); m.remove(); app.classList.remove('title');
+    function start(ep, st, log) { m.remove(); app.classList.remove('title'); begin(ep, st, log); }
+  };
+  // an episode begins: from its first line, from the record of a chapter, or from a save
+  function begin(ep, st, log) {
+      openRead(ep.id); SND.init(); SND.ambient(true);
       G.ep = ep.id; G.chapters = ep.chapters; G.CHARS = ep.chars; G.PEOPLE = ep.people; G.CLUES = ep.clues;
       if (log && log.scene && log.scene[0] !== 'title') G.setScene(log.scene[0], log.scene[1]); else G.setScene('black', {});
       if (st.chapter) HIST.resume(ep.id, st.hn, log && log.slot); else HIST.begin(ep.id); HIST.show(true); HIST.label();
       G.st = st; G.seen = st.seen || (st.seen = {}); G.drawSignal(); G.setTime(st.time || ep.startTime || '23:30'); G.setOnAir(!!st.onAir);
       G.run(st.chapter, log);
-    }
+  }
+  // another ending than the last one. fork: where the way parted; miss: what was passed by without a choice [question, seen, not seen]. The record goes back to the fork, so "continue" begins there
+  G.badEnd = async function (id, fork, why, miss) {
+    G.hintFn = null; if (miss) HIST.fork(fork, miss[0], 1, miss.slice(1)); var a = await HIST.ended(id, why), r = G.forkRec(fork); if (r) HIST.put(saveKey(r.ep), r.base); return { end: id, next: a === 'again' ? r : null };
   };
   // the result page at the end of every episode
-  G.result = async function (thanks) {
+  G.result = async function (thanks, ending) {
     var m = G.st.mistakes, h = G.st.hintsUsed;
     var rank = (m === 0 && h === 0) ? 'S　名DJ' : (m <= 2 ? 'A　敏腕DJ' : (m <= 5 ? 'B　新人DJ' : 'C　見習いDJ'));
     await G.n(tf('【結果】\n推理のミス：{0}回\nハガキ（ヒント）：{1}枚\n手がかり：{2} / {3}\n\nランク：{4}', m, h, G.st.clues.length, Object.keys(G.CLUES).length, T(rank)), { nolog: true });
     await G.n(thanks, { nolog: true });
+    if (ending) { await HIST.ended(ending); G.clearSave(); HIST.flush(); location.reload(); return; }
     G.clearSave(); HIST.flush();
     await choose0(['タイトルへ戻る']);
     location.reload();
@@ -1301,7 +1311,9 @@
       log = null;
       if (C.id === 'end') G.markCleared(G.ep);
       G.setTitle(C.title || 'ミッドナイト・コール');
-      await C.fn();
+      var to = await C.fn(), at = -1; if (C.id === 'end') return; if (typeof to === 'string') G.chapters.forEach(function (c, k) { if (c.id === to) at = k; });
+      if (to && to.end) { HIST.off(); if (!to.next) { location.reload(); return; } var ep = G.EPISODES.filter(function (e) { return e.id === to.next.ep; })[0]; begin(ep, JSON.parse(to.next.base), to.next); return; }
+      if (at >= 0) i = at - 1;   // a chapter can name the one that follows it; else it is the next in the list
     }
   };
 })();

@@ -1,10 +1,10 @@
 /* 読み返し（4作共通） — the text so far, kept on this device, and the forks of the story.
-   Entries: ['h', heading] ['l', name, text] ['m', text] ['n', text] ['p', text on paper] ['c', chosen] ['f', id, question, chosen index, [options]] ['x', note]
+   Entries: ['h', heading] ['l', name, text] ['m', text] ['n', text] ['p', text on paper] ['c', chosen] ['f', id, question, chosen index, [options]] ['x', note] ['z', ending, what led to it]
    The same file is used by all four games. Anything a game needs to change goes through HIST.setup(). */
 window.HIST = (function () {
   'use strict';
   var H = {}, E = [], run = '', ep = null, dirty = false, timer = null, mute = 0, box = null, FK = null;
-  var o = { key: 'game', T: function (s) { return s; }, fmt: null, color: null, name: null, blocked: null, right: 48 };
+  var o = { key: 'game', T: function (s) { return s; }, fmt: null, color: null, name: null, blocked: null, right: 48, ends: [], done: null };
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function drop(k) { try { localStorage.removeItem(k); } catch (e) { } }
   function raw(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
@@ -69,7 +69,39 @@ window.HIST = (function () {
   H.seen = function (id) { return ((forks()[id] || {}).s || []).slice(); };
   H.keep = function (id, rec) { var a = forks(), f = a[id] = a[id] || {}; f.rec = rec; H.put(fk(), JSON.stringify(a)); };
   H.kept = function (id) { return (forks()[id] || {}).rec || null; };
-  H.reread = function () { FK = null; };
+  H.reread = function () { FK = null; EN = null; };
+
+  // ------------------------------------------------------------------ the endings. o.ends: [{id, name, title}, ...]; the first is the one that finishes the story. o.done(): the story has been finished before
+  var EN = null, card = null;
+  function ek() { return o.key + '.ends.v1'; }
+  function ends() { if (!EN) { try { EN = JSON.parse(get(ek()) || '[]'); } catch (e) { } if (!(EN instanceof Array)) EN = []; } return EN; }
+  function endOf(id) { return o.ends.filter(function (e) { return e.id === id; })[0]; }
+  H.ends = function () { var a = ends(); return o.ends.filter(function (e, i) { return a.indexOf(e.id) >= 0 || (!i && o.done && o.done()); }).map(function (e) { return e.id; }); };
+  H.endCount = function () { return T('見た結末') + '　' + H.ends().length + ' / ' + o.ends.length; };
+  function dots(now) { var a = H.ends(); return '<div class="d">' + o.ends.map(function (e) { return '<i class="' + (a.indexOf(e.id) >= 0 ? 'on' : '') + (e.id === now ? ' now' : '') + '"></i>'; }).join('') + '</div><div class="c">' + esc(H.endCount()) + '</div>'; }
+  function endHead(e) { return '<div class="n' + (e === o.ends[0] ? ' g' : '') + '">' + esc(T(e.name)) + '</div><div class="t">' + esc(T(e.title)) + '</div>'; }
+  function sheet(html, bs, res) {
+    if (card) card.remove(); var t0 = Date.now(), d = card = document.createElement('div'); d.id = 'endcard'; d.innerHTML = '<div class="in">' + html + '<div class="b"></div></div>';
+    bs.forEach(function (b, i) { var e = document.createElement('button'); e.textContent = T(b.text); if (b.cls) e.className = b.cls; e.onclick = function () { if (Date.now() - t0 < 700) return; if (o.sound) o.sound(); if (b.read) { H.open(); return; } card.remove(); card = null; res(i); }; d.querySelector('.b').appendChild(e); });
+    document.body.appendChild(d); d.scrollTop = 0;
+  }
+  // an ending has been reached: it is counted, kept in the text, and shown. why: the choice that led here. Resolves 'again' (from the fork) or 'title'
+  H.ended = function (id, why) {
+    var e = endOf(id), a = ends(), good = e === o.ends[0]; if (a.indexOf(id) < 0) { a.push(id); H.put(ek(), JSON.stringify(a)); }
+    add(['z', id, why || ' ']); H.flush();
+    return new Promise(function (res) {
+      sheet('<div class="k">' + esc(T('結末')) + '</div>' + endHead(e) + dots(id) + (why ? '<div class="w"><small>' + esc(T('ここで、道が変わった')) + '</small><p>' + fmt(why) + '</p></div>' : '') + (good && H.ends().length < o.ends.length ? '<p class="p">' + esc(T('ほかの結末もあります。タイトルの最後の話を開いて、「分かれ道から」を選ぶと、すぐに見に行けます。')) + '</p>' : ''),
+        (good ? [{ text: 'タイトルへもどる', cls: 'main' }] : [{ text: '分かれ道から、やり直す', cls: 'main' }, { text: 'タイトルへもどる' }]).concat([{ text: 'これまでの文章を読み返す', cls: 'sub', read: 1 }]), function (i) { res(good || i ? 'title' : 'again'); });
+    });
+  };
+  // the endings seen so far, from the title
+  H.showEnds = function () {
+    var a = H.ends(); return new Promise(function (res) {
+      sheet('<div class="k">' + esc(T('見た結末')) + '</div>' + dots() + o.ends.map(function (e) { var on = a.indexOf(e.id) >= 0; return '<div class="r' + (on ? ' on' : '') + '">' + (on ? endHead(e) : '<div class="n">' + esc(T('？？？')) + '</div><div class="t">' + esc(T('まだ見ていない')) + '</div>') + '</div>'; }).join('') +
+        (a.length < o.ends.length ? '<p class="p">' + esc(T('最後の話の「分かれ道から」で、ちがう道を選ぶと、ほかの結末に着きます。')) + '</p>' : ''), [{ text: 'もどる', cls: 'main' }], res);
+    });
+  };
+  H.cardOpen = function () { return !!card; };
 
   // ------------------------------------------------------------------ showing it
   var CSS = '#hist-btn{position:absolute;top:calc(env(safe-area-inset-top) + 5px);z-index:5;background:#111114;color:#85858d;border:1px solid #37373f;height:30px;width:62px;padding:0;font:inherit;font-size:12px;letter-spacing:.02em;cursor:pointer;touch-action:manipulation}' +
@@ -86,7 +118,15 @@ window.HIST = (function () {
     '#hist .e.p{border:1px solid #4d4d56;background:#111114;padding:9px 11px;font-size:14px}#hist .e.c{color:#fbfbfc;text-align:right;font-size:14px}#hist .e.c small,#hist .fk small{color:#85858d;font-size:11px;margin-right:7px}' +
     '#hist .e.x{color:#85858d;font-size:12px;text-align:center}' +
     '#hist .fk{border:1px solid #b77cf0;padding:10px 12px 11px;margin:18px 0;font-size:14px;line-height:1.7}#hist .fk .t,.forktag{font-size:11px;letter-spacing:.18em;color:#b77cf0}#hist .fk p{margin:3px 0 7px;color:#c9c9d0}' +
-    '#hist .fk div.w{border:1px solid #37373f;padding:6px 9px;margin-top:5px;color:#85858d;display:flex;justify-content:space-between;align-items:center;gap:10px}#hist .fk div.w.on{border-color:#fbfbfc;color:#fbfbfc}#hist .fk div.w small{order:2;flex:none;margin:0}#hist .fk div.w.on small{color:#b77cf0}';
+    '#hist .fk div.w{border:1px solid #37373f;padding:6px 9px;margin-top:5px;color:#85858d;display:flex;justify-content:space-between;align-items:center;gap:10px}#hist .fk div.w.on{border-color:#fbfbfc;color:#fbfbfc}#hist .fk div.w small{order:2;flex:none;margin:0}#hist .fk div.w.on small{color:#b77cf0}' +
+    '#hist .z{border:1px solid #fbfbfc;padding:12px 12px 13px;margin:22px 0;text-align:center;font-size:14px;line-height:1.7}#hist .z p{margin:7px 0 0;color:#c9c9d0;text-align:left}' +
+    '#endcard{position:fixed;inset:0;z-index:38;background:#08080a;color:#e6e6ea;overflow-y:auto;-webkit-overflow-scrolling:touch;font-family:var(--font)}' +
+    '#endcard .in{box-sizing:border-box;min-height:100%;max-width:460px;margin:0 auto;display:flex;flex-direction:column;justify-content:center;padding:calc(env(safe-area-inset-top) + 22px) 20px calc(env(safe-area-inset-bottom) + 20px);text-align:center;line-height:1.7}' +
+    '#endcard .k{font-size:12px;letter-spacing:.3em;color:#85858d;margin-bottom:10px}#endcard .n,#hist .z .n{font-size:13px;letter-spacing:.16em;color:#e0776c}#endcard .n.g,#hist .z .n.g{color:#ecc868}#endcard .t{font-size:21px;color:#fbfbfc;line-height:1.5;margin-top:2px}#hist .z .t{font-size:17px;color:#fbfbfc}' +
+    '#endcard .d{display:flex;justify-content:center;gap:10px;margin:18px 0 6px}#endcard .d i{width:11px;height:11px;border:1px solid #85858d;transform:rotate(45deg)}#endcard .d i.on{background:#c9c9d0;border-color:#c9c9d0}#endcard .d i.now{background:#fbfbfc;border-color:#fbfbfc;box-shadow:0 0 0 3px #37373f}#endcard .c{font-size:12px;color:#b4b4bd}' +
+    '#endcard .w{border:1px solid #b77cf0;padding:9px 12px 10px;margin:20px 0 0;text-align:left;font-size:14px}#endcard .w small{color:#b77cf0;font-size:11px;letter-spacing:.14em}#endcard .w p{margin:3px 0 0}#endcard .p{font-size:12px;color:#b4b4bd;margin:16px 0 0;text-align:left}' +
+    '#endcard .r{border:1px solid #37373f;padding:9px 12px 10px;margin-top:10px}#endcard .r .t{font-size:16px;color:#85858d}#endcard .r .n{color:#85858d}#endcard .r.on{border-color:#85858d}#endcard .r.on .t{color:#fbfbfc}#endcard .r.on .n{color:#e0776c}#endcard .r.on .n.g{color:#ecc868}#endcard .r:nth-of-type(4){margin-top:18px}' +
+    '#endcard .b{margin-top:22px}#endcard .b button{display:block;width:100%;background:#16161a;color:#fbfbfc;border:1px solid #4d4d56;padding:13px;margin-top:9px;font:inherit;font-size:15px;cursor:pointer;touch-action:manipulation}#endcard .b button.main{border-color:#c9c9d0}#endcard .b button.sub{background:none;color:#b4b4bd;font-size:13px;padding:11px}';
   function fmt(t) { t = T(t); return o.fmt ? o.fmt(t) : esc(t).replace(/\n/g, '<br>'); }
   function row(x) {
     var d = document.createElement('div'), k = x[0]; d.className = 'e ' + k;
@@ -95,6 +135,7 @@ window.HIST = (function () {
       d.className = 'fk'; var s = H.seen(x[1]);
       d.innerHTML = '<span class="t">' + esc(T('分かれ道')) + '</span>' + (x[2] ? '<p>' + fmt(x[2]) + '</p>' : '') + x[4].map(function (w, i) { return '<div class="w' + (i === x[3] ? ' on' : '') + '"><small>' + esc(T(i === x[3] ? '選んだ道' : s.indexOf(i) >= 0 ? '前に見た道' : 'まだ見ていない道')) + '</small>' + fmt(w) + '</div>'; }).join('');
     }
+    else if (k === 'z') { var en = endOf(x[1]) || { name: '結末', title: '' }; d.className = 'z'; d.innerHTML = endHead(en) + (x[2] && x[2] !== ' ' ? '<p>' + fmt(x[2]) + '</p>' : ''); }
     else if (k === 'c') d.innerHTML = '<small>' + esc(T('選んだ')) + '</small>' + fmt(x[1]);
     else d.innerHTML = fmt(x[1]);
     return d;
@@ -122,6 +163,7 @@ window.HIST = (function () {
   };
   // while it is open, keys belong to it and nothing goes on behind it
   document.addEventListener('keydown', function (e) {
+    if (card && !box) { e.stopImmediatePropagation(); return; }
     if (!box) return; e.stopImmediatePropagation(); var l = box.querySelector('.list'), k = e.key;
     if (k === 'Escape' || k === 'Enter' || k === 'l') { e.preventDefault(); H.close(); } else if (k === 'ArrowUp' || k === 'PageUp') { e.preventDefault(); l.scrollTop -= k === 'PageUp' ? 400 : 60; } else if (k === 'ArrowDown' || k === 'PageDown') { e.preventDefault(); l.scrollTop += k === 'PageDown' ? 400 : 60; } else if (k === ' ') e.preventDefault();
   }, true);
